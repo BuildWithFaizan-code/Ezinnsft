@@ -131,13 +131,21 @@ int SerialPort::readExact(uint8_t* outBuf, size_t exactLen, int timeoutMs) {
 
 std::vector<std::string> SerialPort::probeCandidatePorts() {
     std::vector<std::string> found;
-    const char* prefixes[] = {"/dev/ttyS", "/dev/ttyUSB", "/dev/ttyACM", "/dev/s3c2410_serial", "/dev/ttymxc"};
+    auto tryAdd = [&found](const std::string& path) {
+        if (::access(path.c_str(), R_OK | W_OK) == 0) {
+            for (const auto& existing : found) {
+                if (existing == path) return;
+            }
+            found.push_back(path);
+        }
+    };
+    // RK3588 hotel kiosk connects K720/K750 dispenser on /dev/ttyS2 by default; probe it first.
+    // Never touch /dev/ttyUSB* (reserved exclusively for FT232R / ITL Spectral Payout via com.itl.Android_REST_API).
+    tryAdd("/dev/ttyS2");
+    const char* prefixes[] = {"/dev/ttyS", "/dev/s3c2410_serial", "/dev/ttymxc"};
     for (const char* prefix : prefixes) {
         for (int i = 0; i < 10; ++i) {
-            std::string path = std::string(prefix) + std::to_string(i);
-            if (::access(path.c_str(), F_OK) == 0) {
-                found.push_back(path);
-            }
+            tryAdd(std::string(prefix) + std::to_string(i));
         }
     }
     return found;

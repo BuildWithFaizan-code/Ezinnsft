@@ -5,11 +5,13 @@
     <usb-device vendor-id="1305" product-id="8213" /> <!-- 0x0519 : 0x2015 -->
     <!-- USB Smart Card CCID Class (CRT-603-CZX & compatible NFC readers) -->
     <usb-device class="11" />
-    <!-- USB CDC-ACM / Serial Bridges (ITL Spectral Payout / K750 USB-RS232 / KR160) -->
+    <usb-device vendor-id="9176" product-id="645" /> <!-- Creator CRT-285 0x23D8 : 0x0285 -->
+    <!-- Wintone / Sinosecu KR160 Passport & ID Reader -->
+    <usb-device vendor-id="2088" product-id="4098" /> <!-- Wintone 0x0828 : 0x1002 -->
+    <usb-device vendor-id="2088" product-id="4099" /> <!-- Wintone 0x0828 : 0x1003 -->
+    <!-- USB CDC-ACM / Serial Bridges (K750 USB-RS232 / KR160; FTDI 0x0403 left exclusively to ITL REST API service) -->
     <usb-device class="2" />
-    <usb-device vendor-id="1027" /> <!-- FTDI 0x0403 -->
     <usb-device vendor-id="1659" /> <!-- Prolific PL2303 0x067B -->
     <usb-device vendor-id="6790" /> <!-- QinHeng CH340 0x1A86 -->
     <usb-device vendor-id="4292" /> <!-- Silicon Labs CP210x 0x10C4 -->
-    <usb-device vendor-id="6421" /> <!-- Innovative Technology (ITL) 0x1915 / CDC -->
 </resources>

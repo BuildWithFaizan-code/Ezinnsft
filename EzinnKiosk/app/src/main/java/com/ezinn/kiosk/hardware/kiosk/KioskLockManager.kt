@@ -22,9 +22,12 @@ import android.view.WindowManager
  *  - Keeps screen awake 24/7
  *  - Requests & handles USB device permissions cleanly without interrupting guest flows
  */
+import java.util.Collections
+
 object KioskLockManager {
 
     const val ACTION_USB_PERMISSION = "com.ezinn.kiosk.USB_PERMISSION"
+    private val promptedDeviceIds = Collections.synchronizedSet(HashSet<Int>())
 
     fun applyImmersiveKioskMode(activity: Activity) {
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -58,13 +61,27 @@ object KioskLockManager {
         }
     }
 
-    fun requestMissingUsbPermissions(context: Context) {
-        val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
+    fun requestMissingUsbPermissions(context: Context, forceReset: Boolean = false) {
+        if (forceReset) promptedDeviceIds.clear()
+        val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-        val pi = PendingIntent.getBroadcast(context, 0, Intent(ACTION_USB_PERMISSION), flags)
-        for (dev in usbManager.deviceList.values) {
-            if (!usbManager.hasPermission(dev)) {
-                usbManager.requestPermission(dev, pi)
+        val itlRestInstalled = runCatching {
+            context.packageManager.getPackageInfo("com.itl.Android_REST_API", 0) != null
+        }.getOrDefault(false)
+        // Leave FTDI 0x0403 to com.itl.Android_REST_API and Wintone 0x0828 to Kr160ScannerDriver's direct native libusb init
+        val kioskVids = if (itlRestInstalled) {
+            setOf(0x0519, 0x23D8)
+        } else {
+            setOf(0x0519, 0x0403, 0x23D8)
+        }
+        runCatching {
+            for (dev in usbManager.deviceList.values) {
+                if (dev.vendorId in kioskVids && !usbManager.hasPermission(dev) && promptedDeviceIds.add(dev.deviceId)) {
+                    val permIntent = Intent(ACTION_USB_PERMISSION).setPackage(context.packageName)
+                    val pi = PendingIntent.getBroadcast(context, dev.deviceId, permIntent, flags)
+                    usbManager.requestPermission(dev, pi)
+                    break
+                }
             }
         }
     }
@@ -73,8 +90,11 @@ object KioskLockManager {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 when (intent.action) {
-                    ACTION_USB_PERMISSION,
-                    UsbManager.ACTION_USB_DEVICE_ATTACHED,
+                    ACTION_USB_PERMISSION -> onChanged()
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                        promptedDeviceIds.clear()
+                        onChanged()
+                    }
                     UsbManager.ACTION_USB_DEVICE_DETACHED -> onChanged()
                 }
             }
@@ -85,7 +105,8 @@ object KioskLockManager {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            // RECEIVER_EXPORTED is required so system_server UsbService can deliver ACTION_USB_PERMISSION PendingIntent
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
         } else {
             context.registerReceiver(receiver, filter)
         }

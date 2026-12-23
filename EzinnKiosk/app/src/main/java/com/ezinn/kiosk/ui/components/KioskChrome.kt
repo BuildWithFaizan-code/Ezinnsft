@@ -50,6 +50,7 @@ import com.ezinn.kiosk.domain.model.DeviceStatusSnapshot
 import com.ezinn.kiosk.domain.model.DeviceType
 import com.ezinn.kiosk.orchestrator.KioskScreen
 import com.ezinn.kiosk.orchestrator.KioskUiState
+import com.ezinn.kiosk.R
 import com.ezinn.kiosk.ui.theme.EzinnColors
 
 @Composable
@@ -93,13 +94,13 @@ fun KioskTopChrome(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(EzinnColors.CyanGlow.copy(alpha = 0.14f))
-                        .border(1.5.dp, EzinnColors.CyanGlow, RoundedCornerShape(10.dp)),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(EzinnColors.SurfaceHighlight)
+                        .border(1.dp, EzinnColors.BorderSubtle, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("EZ", color = EzinnColors.CyanGlow, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    HotelLottie(animationRes = R.raw.hotel_service, modifier = Modifier.size(42.dp))
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
@@ -306,6 +307,7 @@ private fun resolveStepMetadata(screen: KioskScreen): StepMeta? = when (screen) 
     KioskScreen.CHECKOUT_GOODBYE -> StepMeta("Check-Out", 4, 4, "Goodbye")
 
     KioskScreen.RESERVE_RETRIEVE -> StepMeta("Retrieve Booking", 1, 1, "Booking Lookup")
+    KioskScreen.ROOM_KEY_DEMO -> StepMeta("5-Room Key Demo", 1, 1, "Encode • Dispense • Tap • Return")
     else -> null
 }
 

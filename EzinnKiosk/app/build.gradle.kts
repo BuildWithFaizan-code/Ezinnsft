@@ -93,6 +93,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
+    implementation("com.airbnb.android:lottie-compose:6.7.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     // Coroutines
@@ -104,11 +105,19 @@ dependencies {
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
 
-    // Local REST transport (ITL CashDevice REST API @ 127.0.0.1:5000)
+    // Local REST transport (ITL CashDevice REST API @ 127.0.0.1:5000) & Stripe Checkout API
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Offline QR Code generation for Stripe Checkout QR Pay
+    implementation("com.google.zxing:core:3.5.3")
+
+    // On-device offline OCR & Barcode (fallback/enhancement for any ID, Passport, or Driving License)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
     // Unit & Checkpoint Verification Tests
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("androidx.room:room-testing:$roomVersion")
+    testImplementation("org.json:json:20240303")
 }

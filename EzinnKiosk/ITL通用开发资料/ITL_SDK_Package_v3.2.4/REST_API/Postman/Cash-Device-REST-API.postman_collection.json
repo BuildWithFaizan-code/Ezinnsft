@@ -1,0 +1,3704 @@
+{
+	"info": {
+		"_postman_id": "6bbf139b-3854-49f7-afe4-20a8c9cc5a64",
+		"name": "Cash-Device-REST-API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "23831948",
+		"_collection_link": "https://dark-resonance-665376.postman.co/workspace/REST-API-1.5.1~d5308e78-2a98-4b44-9512-44670fca608b/collection/23831948-6bbf139b-3854-49f7-afe4-20a8c9cc5a64?action=share&source=collection_link&creator=23831948"
+	},
+	"item": [
+		{
+			"name": "Authenticate",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"const jsonData = pm.response.json();\r",
+							"\r",
+							"//set global variables from json response data for subsequent API requests\r",
+							"pm.globals.set(\"bearerToken\", jsonData.token);"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "jwt",
+					"jwt": [
+						{
+							"key": "algorithm",
+							"value": "HS256",
+							"type": "string"
+						},
+						{
+							"key": "isSecretBase64Encoded",
+							"value": false,
+							"type": "boolean"
+						},
+						{
+							"key": "payload",
+							"value": "{}",
+							"type": "string"
+						},
+						{
+							"key": "addTokenTo",
+							"value": "header",
+							"type": "string"
+						},
+						{
+							"key": "headerPrefix",
+							"value": "Bearer",
+							"type": "string"
+						},
+						{
+							"key": "queryParamKey",
+							"value": "token",
+							"type": "string"
+						},
+						{
+							"key": "header",
+							"value": "{}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Username\": \"admin\",\r\n    \"Password\": \"password\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/Users/Authenticate",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"Users",
+						"Authenticate"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "OpenConnection",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"let response = pm.response.json();\r",
+							"\r",
+							"if (response.deviceID) {\r",
+							"    pm.globals.set(\"deviceID\", response.deviceID);\r",
+							"    \r",
+							"}\r",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				},
+				{
+					"listen": "prerequest",
+					"script": {
+						"exec": [
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"ComPort\": \"{{ComPort}}\",\r\n  \"SspAddress\": {{SspAddress}},\r\n  \"LogFilePath\": \"C:\\\\Temp\\\\\",\r\n  \"EnableAcceptor\": true,\r\n  \"EnableAutoAcceptEscrow\": true,\r\n  \"EnablePayout\": true\r\n}\r\n\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/OpenConnection",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"OpenConnection"
+					]
+				}
+			},
+			"response": [
+				{
+					"name": "TWIN_SCS",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n  \"ComPort\": \"{{ComPort\",\r\n  \"SspAddress\": {{SspAddress}},\r\n  \"LogFilePath\": \"C:\\\\Temp\\\\Cash_Device_Log.log\",\r\n  \"SetInhibits\": \r\n  [\r\n    { \"Denomination\": \"25 {{Currency}}\", \"Inhibit\": true }\r\n  ],\r\n  \"SetCoinMechInhibits\": {\r\n    \"ValueCountryCodes\": [\"5 {{Currency}}\"],\r\n    \"Inhibit\": true\r\n  },\r\n  \"SetHopperOptions\":{\r\n    \"Reg0\": 4,\r\n    \"Reg1\": 0\r\n},\r\n  \"SetCashBoxLevels\": [\r\n    { \"Denomination\": \"1 {{Currency}}\", \"NumCoins\": 3 },\r\n    { \"Denomination\": \"25 {{Currency}}\", \"NumCoins\": 3 },\r\n    { \"Denomination\": \"100 {{Currency}}\", \"NumCoins\":3 }\r\n  ],\r\n  \"SetFeederRoutes\": [\r\n    { \"Denomination\": \"1 {{Currency}}\", \"Route\": 0 },\r\n    { \"Denomination\": \"25 {{Currency}}\", \"Route\": 0 },\r\n    { \"Denomination\": \"100 {{Currency}}\", \"Route\": 0 }\r\n  ],\r\n  \"SetRoutes\": [\r\n    { \"Denomination\": \"100 {{Currency}}\", \"Route\": 0 },\r\n    { \"Denomination\": \"500 {{Currency}}\", \"Route\": 0 },\r\n    { \"Denomination\": \"1000 {{Currency}}\", \"Route\":0 }\r\n  ],\r\n  \"EnableAcceptor\": true\r\n}\r\n",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/OpenConnection",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"OpenConnection"
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json; charset=utf-8"
+						},
+						{
+							"key": "Date",
+							"value": "Thu, 24 Oct 2024 09:00:24 GMT"
+						},
+						{
+							"key": "Server",
+							"value": "Kestrel"
+						},
+						{
+							"key": "Transfer-Encoding",
+							"value": "chunked"
+						}
+					],
+					"cookie": [],
+					"body": "{\n    \"deviceID\": \"TWIN_SMART_COIN_SYSTEM-COM4\",\n    \"isOpen\": true,\n    \"deviceModel\": \"TWIN_SMART_COIN_SYSTEM\",\n    \"sspProtocolVersion\": 7,\n    \"deviceError\": \"NONE\",\n    \"firmware\": \"SH00041391021C01\",\n    \"dataset\": \"USD01056\",\n    \"mainSerialNumber\": 5686630,\n    \"buildRevision\": \"14.40\",\n    \"realTimeClock\": \"Successfully set real time clock to 24/10/2024 10:00:20.\",\n    \"allLevels\": [\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 1,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 5,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 10,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 25,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 100,\n            \"stored\": 1\n        }\n    ],\n    \"counters\": \"Number of counters in set: 9\\nCoins paid out, including to cashbox: 76224\\nCoins paid in: 65455\\nFeeder rejects: 1206\\nHopper jams: 1\\nFeeder jams: 2\\nFraud attempts: 29\\nCalibration Fails: 185\\nResets: 601\\nCoins sent to cashbox: 5180\\n\",\n    \"inhibits\": \"Successfully set denomination inhibits.\",\n    \"routes\": \"SUCCESS: Set route for 100 USD to CASHBOX.\\nFAILED: Set route for 500 USD to CASHBOX.\\nFAILED: Set route for 1000 USD to CASHBOX.\\n\",\n    \"coinMechInhibits\": \"Successfully set coin mech inhibits.\",\n    \"feederRoutes\": \"SUCCESS: Set feeder route for 1 USD to MASTER ROUTE.\\nFAILED: Set feeder route for 25 USD to MASTER ROUTE.\\nFAILED: Set feeder route for 100 USD to MASTER ROUTE.\\n\",\n    \"hopperOptions\": \"Successfully set hopper options.\",\n    \"cashBoxLevels\": \"SUCCESS: Set cashbox level for 1 USD to 3.\\nFAILED: Set cashbox level for 25 USD to 3.\\nSUCCESS: Set cashbox level for 100 USD to 3.\\n\",\n    \"twinMode\": \"Successfully set twin mode.\",\n    \"acceptorEnabled\": true,\n    \"autoAcceptEscrowEnabled\": false,\n    \"payoutEnabled\": false\n}"
+				},
+				{
+					"name": "NV4000",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n  \"ComPort\": \"{{ComPort}}\",\r\n  \"SspAddress\": {{SspAddress}},\r\n  \"LogFilePath\": \"C:\\\\Temp\\\\\",\r\n  \"SetInhibits\": [\r\n    { \"Denomination\": \"5000 {{Currency}}\", \"Inhibit\": true },\r\n    { \"Denomination\": \"10000 {{Currency}}\", \"Inhibit\": true }\r\n  ],\r\n  \"SetRoutes\": [\r\n    { \"Denomination\": \"100 {{Currency}}\", \"Route\": 2 },\r\n    { \"Denomination\": \"500 {{Currency}}\", \"Route\": 3 },\r\n    { \"Denomination\": \"1000 {{Currency}}\", \"Route\":4 }\r\n  ],\r\n  \"EnableAcceptor\": true,\r\n  \"EnableAutoAcceptEscrow\": true,\r\n  \"EnablePayout\": true\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/OpenConnection",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"OpenConnection"
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json; charset=utf-8"
+						},
+						{
+							"key": "Date",
+							"value": "Mon, 28 Oct 2024 09:17:11 GMT"
+						},
+						{
+							"key": "Server",
+							"value": "Kestrel"
+						},
+						{
+							"key": "Transfer-Encoding",
+							"value": "chunked"
+						}
+					],
+					"cookie": [],
+					"body": "{\n    \"deviceID\": \"NV4000-COM18\",\n    \"isOpen\": true,\n    \"deviceModel\": \"NV4000\",\n    \"sspProtocolVersion\": 7,\n    \"deviceError\": \"NONE\",\n    \"firmware\": \"NVS2004281039NV4\",\n    \"dataset\": \"USD41007\",\n    \"mainSerialNumber\": 6215663,\n    \"buildRevision\": \"9.10\",\n    \"nV4000Fields\": {\n        \"recycler1SerialNumber\": 6206346,\n        \"recycler2SerialNumber\": 6206347,\n        \"recycler3SerialNumber\": 6206348,\n        \"recycler4SerialNumber\": 6206349,\n        \"interfaceSerialNumber\": 6206350,\n        \"dockSerialNumber\": 6215209,\n        \"replenishmentCassetteSerialNumber\": 6202225,\n        \"conveyorSerialNumber\": 6206345,\n        \"currentRC_PayoutValue\": 0,\n        \"rcNoteCount\": 0\n    },\n    \"realTimeClock\": \"Successfully set real time clock to 28/10/2024 09:17:04.\",\n    \"allLevels\": [\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 100,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 200,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 500,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 1000,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 2000,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 5000,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 10000,\n            \"stored\": 0\n        }\n    ],\n    \"counters\": \"Number of counters in set: 5\\nStacked: 158\\nStored: 2360\\nDispensed: 2728\\nTransferred to stack: 47\\nRejected: 63\\n\",\n    \"inhibits\": \"SUCCESS: 5000 USD INHIBITED.\\nSUCCESS: 10000 USD INHIBITED.\\n\",\n    \"routes\": \"SUCCESS: Set route for 100 USD to RECYCLER_1.\\nSUCCESS: Set route for 500 USD to RECYCLER_2.\\nSUCCESS: Set route for 1000 USD to RECYCLER_3.\\n\",\n    \"acceptorEnabled\": true,\n    \"autoAcceptEscrowEnabled\": true,\n    \"payoutEnabled\": true\n}"
+				},
+				{
+					"name": "SCS",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n  \"ComPort\": \"{{ComPort}}\",\r\n  \"SspAddress\": {{SspAddress}},\r\n  \"LogFilePath\": \"C:\\\\Temp\\\\\",\r\n  \"SetInhibits\": \r\n  [\r\n    { \"Denomination\": \"25 {{Currency}}\", \"Inhibit\": true }\r\n  ],\r\n  \"SetRoutes\": \r\n  [\r\n    { \"Denomination\": \"10 {{Currency}}\", \"Route\": 7 },\r\n    { \"Denomination\": \"100 {{Currency}}\", \"Route\":7 }\r\n  ],\r\n  \"SetCoinMechInhibits\": \r\n  {\r\n    \"ValueCountryCodes\": [\"1 {{Currency}}\",\"5 {{Currency}}\"],\r\n    \"Inhibit\": true\r\n  },\r\n  \"EnableAcceptor\": true\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/OpenConnection",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"OpenConnection"
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json; charset=utf-8"
+						},
+						{
+							"key": "Date",
+							"value": "Mon, 28 Oct 2024 12:02:52 GMT"
+						},
+						{
+							"key": "Server",
+							"value": "Kestrel"
+						},
+						{
+							"key": "Transfer-Encoding",
+							"value": "chunked"
+						}
+					],
+					"cookie": [],
+					"body": "{\n    \"deviceID\": \"SMART_COIN_SYSTEM-COM4\",\n    \"isOpen\": true,\n    \"deviceModel\": \"SMART_COIN_SYSTEM\",\n    \"sspProtocolVersion\": 7,\n    \"deviceError\": \"NONE\",\n    \"firmware\": \"SH00041361014C01\",\n    \"dataset\": \"USD01053\",\n    \"mainSerialNumber\": 5453923,\n    \"buildRevision\": \"14.40\",\n    \"primaryHopperBuildRevision\": \"14.00\",\n    \"coinFeederBuildRevision\": \"14.40\",\n    \"realTimeClock\": \"Successfully set real time clock to 28/10/2024 12:02:52.\",\n    \"allLevels\": [\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 1,\n            \"stored\": 5\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 5,\n            \"stored\": 8\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 10,\n            \"stored\": 2\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 25,\n            \"stored\": 6\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 100,\n            \"stored\": 15\n        }\n    ],\n    \"counters\": \"Number of counters in set: 9\\nCoins paid out, including to cashbox: 3756\\nCoins paid in: 22960\\nFeeder rejects: 1176\\nHopper jams: 0\\nFeeder jams: 0\\nFraud attempts: 8\\nCalibration Fails: 66\\nResets: 730\\nCoins sent to cashbox: 59\\n\",\n    \"inhibits\": \"SUCCESS: 25 USD INHIBITED.\\n\",\n    \"coinMechInhibits\": \"Successfully set coin mech inhibits.\",\n    \"acceptorEnabled\": true\n}"
+				},
+				{
+					"name": "SPECTRAL PAYOUT",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n  \"ComPort\": \"{{ComPort}}\",\r\n  \"SspAddress\": {{SspAddress}},\r\n  \"LogFilePath\": \"C:\\\\Temp\\\\\",\r\n  \"SetInhibits\": [\r\n    { \"Denomination\": \"500 {{Currency}}\", \"Inhibit\": false },\r\n    { \"Denomination\": \"1000 {{Currency}}\", \"Inhibit\": false },\r\n    { \"Denomination\": \"2000 {{Currency}}\", \"Inhibit\": false },\r\n    { \"Denomination\": \"5000 {{Currency}}\", \"Inhibit\": false }\r\n  ],\r\n  \"SetRoutes\": [\r\n    { \"Denomination\": \"500 {{Currency}}\", \"Route\": 7 },\r\n    { \"Denomination\": \"1000 {{Currency}}\", \"Route\": 0 },\r\n    { \"Denomination\": \"2000 {{Currency}}\", \"Route\": 0 },\r\n    { \"Denomination\": \"5000 {{Currency}}\", \"Route\": 0 }\r\n  ],\r\n  \"EnableAcceptor\": true,\r\n  \"EnableAutoAcceptEscrow\": true,\r\n  \"EnablePayout\": true\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/OpenConnection",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"OpenConnection"
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json; charset=utf-8"
+						},
+						{
+							"key": "Date",
+							"value": "Mon, 28 Oct 2024 16:24:39 GMT"
+						},
+						{
+							"key": "Server",
+							"value": "Kestrel"
+						},
+						{
+							"key": "Transfer-Encoding",
+							"value": "chunked"
+						}
+					],
+					"cookie": [],
+					"body": "{\n    \"deviceID\": \"SPECTRAL_DEVICE-COM18\",\n    \"isOpen\": true,\n    \"deviceModel\": \"SPECTRAL_DEVICE\",\n    \"sspProtocolVersion\": 7,\n    \"deviceError\": \"NONE\",\n    \"firmware\": \"NVS2004301038000\",\n    \"dataset\": \"GBP01056\",\n    \"validatorSerialNumber\": \"4891655\",\n    \"payoutModuleSerialNumber\": \"5175198\",\n    \"validatorRevision\": \"7.10\",\n    \"payoutModuleRevision\": \"1.00\",\n    \"realTimeClock\": \"Successfully set real time clock to 28/10/2024 16:24:38.\",\n    \"allLevels\": [\n        {\n            \"countryCode\": \"GBP\",\n            \"value\": 500,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"GBP\",\n            \"value\": 1000,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"GBP\",\n            \"value\": 2000,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"GBP\",\n            \"value\": 5000,\n            \"stored\": 0\n        }\n    ],\n    \"counters\": \"Number of counters in set: 5\\nStacked: 999\\nStored: 2\\nDispensed: 0\\nTransferred to stack: 2\\nRejected: 258\\n\",\n    \"inhibits\": \"SUCCESS: 2000 GBP INHIBITED.\\nSUCCESS: 5000 GBP INHIBITED.\\n\",\n    \"routes\": \"SUCCESS: Set route for 500 GBP to PAYOUT.\\nSUCCESS: Set route for 1000 GBP to PAYOUT.\\n\",\n    \"acceptorEnabled\": true,\n    \"autoAcceptEscrowEnabled\": true,\n    \"payoutEnabled\": true\n}"
+				},
+				{
+					"name": "Twin_SCS",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n  \"ComPort\": \"{{ComPort}}\",\r\n  \"SspAddress\": {{SspAddress}},\r\n  \"LogFilePath\": \"C:\\\\Temp\\\\Cash_Device_Log.log\",\r\n  \"SetInhibits\": \r\n  [\r\n    { \"Denomination\": \"25 {{Currency}}\", \"Inhibit\": true }\r\n  ],\r\n  \"SetCoinMechInhibits\": {\r\n    \"ValueCountryCodes\": [\"5 {{Currency}}\"],\r\n    \"Inhibit\": true\r\n  },\r\n  \"SetCashBoxLevels\": [\r\n    { \"Denomination\": \"1 {{Currency}}\", \"NumCoins\": 3 },\r\n    { \"Denomination\": \"25 {{Currency}}\", \"NumCoins\": 3 },\r\n    { \"Denomination\": \"100 {{Currency}}\", \"NumCoins\":3 }\r\n  ],\r\n  \"SetFeederRoutes\": [\r\n    { \"Denomination\": \"1 {{Currency}}\", \"Route\": 0 },\r\n    { \"Denomination\": \"25 {{Currency}}\", \"Route\": 0 },\r\n    { \"Denomination\": \"100 {{Currency}}\", \"Route\": 0 }\r\n  ],\r\n  \"SetRoutes\": [\r\n    { \"Denomination\": \"100 {{Currency}}\", \"Route\": 0 }\r\n  ],\r\n  \"EnableAcceptor\": true\r\n}\r\n",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/OpenConnection",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"OpenConnection"
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json; charset=utf-8"
+						},
+						{
+							"key": "Date",
+							"value": "Thu, 31 Oct 2024 16:17:02 GMT"
+						},
+						{
+							"key": "Server",
+							"value": "Kestrel"
+						},
+						{
+							"key": "Transfer-Encoding",
+							"value": "chunked"
+						}
+					],
+					"cookie": [],
+					"body": "{\n    \"deviceID\": \"TWIN_SMART_COIN_SYSTEM-COM4\",\n    \"isOpen\": true,\n    \"deviceModel\": \"TWIN_SMART_COIN_SYSTEM\",\n    \"sspProtocolVersion\": 7,\n    \"deviceError\": \"NONE\",\n    \"firmware\": \"SH00041391021C01\",\n    \"dataset\": \"USD01056\",\n    \"primaryHopperSerialNumber\": \"5686630\",\n    \"coinFeederSerialNumber\": \"5793235\",\n    \"secondaryHopperSerialNumber\": \"5455268\",\n    \"primaryHopperBuildRevision\": \"14.00\",\n    \"coinFeederBuildRevision\": \"14.40\",\n    \"secondaryHopperBuildRevision\": \"14.40\",\n    \"realTimeClock\": \"Successfully set real time clock to 31/10/2024 16:16:59.\",\n    \"allLevels\": [\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 1,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 5,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 10,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 25,\n            \"stored\": 0\n        },\n        {\n            \"countryCode\": \"USD\",\n            \"value\": 100,\n            \"stored\": 0\n        }\n    ],\n    \"counters\": \"Number of counters in set: 9\\nCoins paid out, including to cashbox: 76226\\nCoins paid in: 65456\\nFeeder rejects: 1206\\nHopper jams: 1\\nFeeder jams: 2\\nFraud attempts: 29\\nCalibration Fails: 187\\nResets: 613\\nCoins sent to cashbox: 5182\\n\",\n    \"inhibits\": \"SUCCESS: 25 USD INHIBITED.\",\n    \"routes\": \"SUCCESS: Set route for 100 USD to CASHBOX.\\r\\n\",\n    \"coinMechInhibits\": \"Successfully set coin mech inhibits.\",\n    \"feederRoutes\": \"SUCCESS: Set feeder route for 1 USD to MASTER ROUTE.\\r\\nSUCCESS: Set feeder route for 25 USD to MASTER ROUTE.\\r\\nSUCCESS: Set feeder route for 100 USD to MASTER ROUTE.\\r\\n\",\n    \"cashBoxLevels\": \"SUCCESS: Set cashbox level for 1 USD to 3.\\r\\nSUCCESS: Set cashbox level for 25 USD to 3.\\r\\nSUCCESS: Set cashbox level for 100 USD to 3.\\r\\n\",\n    \"acceptorEnabled\": true\n}"
+				}
+			]
+		},
+		{
+			"name": "DisconnectDevice",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": []
+				},
+				"url": {
+					"raw": "{{baseUrl}}/DisconnectDevice?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"DisconnectDevice"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "StartDevice",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/StartDevice?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"StartDevice"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "StopDevice",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/StopDevice?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"StopDevice"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "EnableAcceptor",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/EnableAcceptor?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"EnableAcceptor"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "DisableAcceptor",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/DisableAcceptor?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"DisableAcceptor"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "AcceptFromEscrow",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/AcceptFromEscrow?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"AcceptFromEscrow"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "ReturnFromEscrow",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/ReturnFromEscrow?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"ReturnFromEscrow"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetAutoAcceptFromEscrow",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "true",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetAutoAccept?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetAutoAccept"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetDeviceStatus",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetDeviceStatus?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetDeviceStatus"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetAllLevels",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetAllLevels?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetAllLevels"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetCompleteCashDevice",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetCompleteCashDevice?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetCompleteCashDevice"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "EnablePayoutDevice",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/EnablePayoutDevice?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"EnablePayoutDevice"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetDenominationInhibits",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"ValueCountryCodes\": [\"100 {{Currency}}\", \"500 {{Currency}}\"],\r\n    \"Inhibit\": true\r\n}\r\n\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetDenominationInhibits?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetDenominationInhibits"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetDenominationInhibitByIndex",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Index\": 2,\r\n    \"Inhibit\": false\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetDenominationInhibitByIndex?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetDenominationInhibitByIndex"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetDenominationInhibit",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Value\": 5000, \"CountryCode\": \"{{Currency}}\",\r\n    \"Inhibit\": false\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetDenominationInhibit?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetDenominationInhibit"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetDenominationRoute",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Value\": 1000,\r\n    \"CountryCode\": \"{{Currency}}\",\r\n    \"Route\": 7\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetDenominationRoute?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetDenominationRoute"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "DispenseValue",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"var template = `\r",
+							"<canvas id=\"dispenseChart\" height=\"75\"></canvas>\r",
+							"\r",
+							"<script src=\"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.5.0/Chart.min.js\"></script> \r",
+							"\r",
+							"<script>\r",
+							"    var ctx = document.getElementById(\"dispenseChart\");\r",
+							"\r",
+							"    var dispenseChart = new Chart(ctx, {\r",
+							"        type: \"bar\",\r",
+							"        data: {\r",
+							"            labels: [\"Dispense Result\", \"Reason\"],\r",
+							"            datasets: [{\r",
+							"                data: [],\r",
+							"                \r",
+							"                // Change these colours to customize the chart\r",
+							"                backgroundColor: [\"#003f5c\", \"#58508d\"],\r",
+							"            }]\r",
+							"        },\r",
+							"        options: {\r",
+							"            legend: { display: false },\r",
+							"            title: {\r",
+							"                display: true,\r",
+							"                text: 'Dispense Result and Reason'\r",
+							"            },\r",
+							"            scales: {\r",
+							"                xAxes: [{\r",
+							"                    display: true,\r",
+							"                    scaleLabel: {\r",
+							"                        display: true,\r",
+							"                        labelString: 'Categories'\r",
+							"                    }\r",
+							"                }],\r",
+							"                yAxes: [{\r",
+							"                    display: true,\r",
+							"                    scaleLabel: {\r",
+							"                        display: true,\r",
+							"                        labelString: 'Count'\r",
+							"                    }\r",
+							"                }]\r",
+							"            }\r",
+							"        }\r",
+							"\r",
+							"    });\r",
+							"\r",
+							"    // Access the data passed to pm.visualizer.set() from the JavaScript\r",
+							"    // code of the Visualizer template\r",
+							"    pm.getData(function (err, value) {\r",
+							"        dispenseChart.data.datasets[0].data = [value.response.dispenseResult, value.response.reason];\r",
+							"        dispenseChart.update();\r",
+							"    });\r",
+							"\r",
+							"</script>`;\r",
+							"\r",
+							"function constructVisualizerPayload() {\r",
+							"    var res = pm.response.json();\r",
+							"    \r",
+							"    var visualizerData = {\r",
+							"        \r",
+							"        // Labels take an array of strings\r",
+							"        dispenseResult: res.dispenseResult,\r",
+							"        \r",
+							"        // Data takes an array of numbers\r",
+							"        reason: res.reason\r",
+							"    };\r",
+							"\r",
+							"    return {response: visualizerData};\r",
+							"}\r",
+							"\r",
+							"pm.visualizer.set(template, constructVisualizerPayload());"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Value\": 1000,\r\n    \"CountryCode\": \"{{Currency}}\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/DispenseValue?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"DispenseValue"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "PayoutByDenomination",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Value\": 1000,\r\n    \"CountryCode\": \"{{Currency}}\",\r\n    \"NumNotes\": 0\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/PayoutByDenomination?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"PayoutByDenomination"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "PayoutMultipleDenominations",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "[1,1,0,0,0]",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/PayoutMultipleDenominations?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"PayoutMultipleDenominations"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Float",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": " [0, 0, 0, 1, 1]\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/Float?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"Float"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetCashBoxPayoutLimit",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "[10,0,6,4,2,1]",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetCashboxPayoutLimit?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetCashboxPayoutLimit"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SmartEmpty",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"ModuleNumber\": 6\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SmartEmpty?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SmartEmpty"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SendCustomCommand",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "//{\r\n//    \"CommandData\": \"46 01 02 00 64 00 00 00 55 53 44 58\" // PayoutByDenomination 2 X 1.00 USD\r\n//}\r\n\r\n {\r\n     \"CommandData\": \"22\"\r\n }",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SendCustomCommand?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SendCustomCommand"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "EnablePayout",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/EnablePayout?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"EnablePayout"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "EnableCoinMechOrFeeder",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "true",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/EnableCoinMechOrFeeder?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"EnableCoinMechOrFeeder"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "DisablePayout",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/DisablePayout?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"DisablePayout"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "ResetDevice",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/ResetDevice?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"ResetDevice"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "HaltPayout",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/HaltPayout?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"HaltPayout"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Replenish",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "10",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/Replenish?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"Replenish"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "RefillMode",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "true",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/RefillMode?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"RefillMode"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetHopperOptions",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetHopperOptions?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetHopperOptions"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetHopperOptions",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"Reg0\": 0,\r\n  \"Reg1\": 0\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetHopperOptions?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetHopperOptions"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "LogRawPackets",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "true",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/LogRawPackets?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"LogRawPackets"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetGlobalErrorCode",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetGlobalErrorCode?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetGlobalErrorCode"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetServiceInformation",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "1",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/GetServiceInformation?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetServiceInformation"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetServiceInformationForModule",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Module\": 1,\r\n    \"SubCommand\": 2\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/GetServiceInformationForModule?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetServiceInformationForModule"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetServiceInformationMaintenanceReset",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"WeekNumber1AsciiByte\": 0,\r\n  \"WeekNumber2AsciiByte\": 0,\r\n  \"YearNumber1AsciiByte\": 0,\r\n  \"YearNumber2AsciiByte\": 0\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetServiceInformationMaintenanceReset?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetServiceInformationMaintenanceReset"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetNoPayinCount",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "0",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetNoPayinCount?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetNoPayinCount"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Purge",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/Purge?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"Purge"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "PurgeDevice",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "0",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/PurgeDevice?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"PurgeDevice"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "PurgeDeviceHopper",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Device\": 0,\r\n    \"Hopper\": 0\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/PurgeDeviceHopper?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"PurgeDeviceHopper"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "CoinStir",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "5\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/CoinStir?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"CoinStir"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "CoinStirWithMode",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Seconds\": 5,\r\n    \"ModeByte\": 1\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/CoinStirWithMode?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"CoinStirWithMode"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetCoinAcceptance",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": " 1",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/GetCoinAcceptance?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetCoinAcceptance"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetCounters",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetCounters?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetCounters"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetCoinsExit",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetCoinsExit?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetCoinsExit"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetRealTimeClock",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Byte1\": 0,\r\n    \"Byte2\": 0,\r\n    \"Byte3\": 0,\r\n    \"Byte4\": 0,\r\n    \"Byte5\": 0,\r\n    \"Byte6\": 0\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetRealTimeClock?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetRealTimeClock"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetRealTimeClock",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetRealTimeClock?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetRealTimeClock"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetCashboxLevels",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"NumCoinsToAdd\": 10,\r\n    \"Denomination\": 10,\r\n    \"CountryCode\": \"{{Currency}}\"\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetCashboxLevels?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetCashboxLevels"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "ClearCashboxLevels",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/ClearCashboxLevels?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"ClearCashboxLevels"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetCashboxLevels",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetCashboxLevels?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetCashboxLevels"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetSorterRoute",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Value\": 25, \"CountryCode\": \"{{Currency}}\",\r\n    \"SorterRoute\": 0\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetSorterRoute?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetSorterRoute"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetPayoutLimit",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "5",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetPayoutLimit?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetPayoutLimit"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetPayoutCount",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetPayoutCount?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetPayoutCount"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetTwInMode",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "0",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetTwInMode?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetTwInMode"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "ExtendedGetDatasetVersion",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/ExtendedGetDatasetVersion?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"ExtendedGetDatasetVersion"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "ExtendeDGetFirmwareVersion",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/ExtendeDGetFirmwareVersion?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"ExtendeDGetFirmwareVersion"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "comPortReadError",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/comPortReadError?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"comPortReadError"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "DeviceState_StartupReady",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "3",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/DeviceState_StartupReady?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"DeviceState_StartupReady"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetLifterStatus",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetLifterStatus?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetLifterStatus"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetLastRejectCode",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetLastRejectCode?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetLastRejectCode"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetRCMode",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetRCMode?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetRCMode"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetBarcodeData",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/GetBarcodeData?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetBarcodeData"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetBarcodeReaderConfiguration",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"EnableReaders\": 0,\r\n    \"BarCodeFormat\": 0,\r\n    \"NumberOfCharacters\": 6\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetBarcodeReaderConfiguration?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetBarcodeReaderConfiguration"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetBarcodeReaderConfiguration",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/GetBarcodeReaderConfiguration?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetBarcodeReaderConfiguration"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetBarcodeInhibit",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "252",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetBarcodeInhibit?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetBarcodeInhibit"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetBarcodeInhibit",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetBarcodeInhibit?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetBarcodeInhibit"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetDenominationLevel",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"Value\": 100, \r\n    \"CountryCode\": \"{{Currency}}\",\r\n    \"NumCoinsToAdd\": 50\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetDenominationLevel?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetDenominationLevel"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "DeviceErrorLimpMode",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "2",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/DeviceErrorLimpMode?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"DeviceErrorLimpMode"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "DeviceStateLimpMode",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "2\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/DeviceStateLimpMode?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"DeviceStateLimpMode"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetCurrencyAssignment",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetCurrencyAssignment?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetCurrencyAssignment"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetSorterRouteAssignment",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetSorterRouteAssignment?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetSorterRouteAssignment"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "SetMultiEscrowSize",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "20",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/SetMultiEscrowSize?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"SetMultiEscrowSize"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetMultiEscrowSize",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetMultiEscrowSize?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetMultiEscrowSize"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetMultiEscrowValue",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetMultiEscrowValue?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetMultiEscrowValue"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "CommitMultiEscrow",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/CommitMultiEscrow?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"CommitMultiEscrow"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "CancelMultiEscrow",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "true",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/CancelMultiEscrow?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"CancelMultiEscrow"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetSmartCurrencyData",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetSmartCurrencyData?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetSmartCurrencyData"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "UpdateSmartCurrencyDataset",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "\"EUR01045\"",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseUrl}}/UpdateSmartCurrencyDataset?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"UpdateSmartCurrencyDataset"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "ClearNoteCashboxLevels",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/ClearNoteCashboxLevels?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"ClearNoteCashboxLevels"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetNoteCashboxLevels",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/GetNoteCashboxLevels?deviceID={{deviceID}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"GetNoteCashboxLevels"
+					],
+					"query": [
+						{
+							"key": "deviceID",
+							"value": "{{deviceID}}"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "UpdateCredentials",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"CurrentUsername\": \"admin\",\r\n  \"CurrentPassword\": \"password\",\r\n  \"NewUsername\": \"new username\",\r\n  \"NewPassword\": \"new password\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/Users/UpdateCredentials",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"Users",
+						"UpdateCredentials"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "StartDownload",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"DownloadFileName\": \"C:\\\\Users\\\\hphan\\\\Documents\\\\DownloadFW\\\\ITL01003_NVS2004311048000_IF_01.bv1\",\r\n  \"ComPort\": \"COM17\",\r\n  \"SspAddress\": 0\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:5000/api/Download/StartDownload",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"Download",
+						"StartDownload"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GetDownloadStatus",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{bearerToken}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:5000/api/Download/GetDownloadStatus",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "5000",
+					"path": [
+						"api",
+						"Download",
+						"GetDownloadStatus"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5000/api/CashDevice"
+		}
+	]
+}

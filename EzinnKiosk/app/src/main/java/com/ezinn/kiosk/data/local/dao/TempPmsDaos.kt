@@ -70,7 +70,7 @@ interface TempPmsDao {
         SELECT * FROM temp_pms_bookings
         WHERE UPPER(confirmationCode) = UPPER(:query)
            OR roomNumber = :query
-        ORDER BY updatedAtEpochMs DESC LIMIT 1
+        ORDER BY CASE WHEN status = 'CHECKED_IN' THEN 0 ELSE 1 END, updatedAtEpochMs DESC LIMIT 1
         """
     )
     suspend fun findBookingByCodeOrRoom(query: String): BookingEntity?
@@ -92,6 +92,9 @@ interface TempPmsDao {
 
     @Query("SELECT * FROM temp_pms_room_keys WHERE UPPER(cardUid) = UPPER(:cardUid) ORDER BY issuedAtEpochMs DESC LIMIT 1")
     suspend fun getLatestKeyByUid(cardUid: String): RoomKeyEntity?
+
+    @Query("SELECT * FROM temp_pms_room_keys WHERE UPPER(roomAccessKey) = UPPER(:accessKey) ORDER BY issuedAtEpochMs DESC LIMIT 1")
+    suspend fun getLatestKeyByAccessKey(accessKey: String): RoomKeyEntity?
 
     @Query("SELECT * FROM temp_pms_room_keys WHERE bookingId = :bookingId AND status = 'ACTIVE' ORDER BY issuedAtEpochMs DESC LIMIT 1")
     suspend fun getActiveKeyForBooking(bookingId: String): RoomKeyEntity?

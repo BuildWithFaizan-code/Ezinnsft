@@ -31,6 +31,22 @@ int main() {
         auto corrupted = frame;
         corrupted.back() ^= 0x01;
         assert(!K750Protocol::parseResponseFrame(corrupted.data(), corrupted.size(), 0, parsed));
+
+        // Verify K720/K750 AP sensor decoding (low cards s2=0x31 must NOT flag jam; empty s3=0x38; jam s2=0x32)
+        K750SensorStatus lowStatus;
+        const uint8_t lowBytes[4] = {0x30, 0x30, 0x31, 0x30};
+        K750Protocol::decodeSensorBytes(lowBytes, lowStatus);
+        assert(lowStatus.hopperPreEmpty && !lowStatus.cardJammed && !lowStatus.hopperEmpty);
+
+        K750SensorStatus jamStatus;
+        const uint8_t jamBytes[4] = {0x30, 0x30, 0x32, 0x31};
+        K750Protocol::decodeSensorBytes(jamBytes, jamStatus);
+        assert(jamStatus.cardJammed && jamStatus.cardAtMouth);
+
+        K750SensorStatus emptyStatus;
+        const uint8_t emptyBytes[4] = {0x30, 0x30, 0x38, 0x38};
+        K750Protocol::decodeSensorBytes(emptyBytes, emptyStatus);
+        assert(emptyStatus.hopperEmpty && emptyStatus.hopperPreEmpty && !emptyStatus.cardJammed);
     }
 
     // 2. Verify CRT-603 USB CCID framer & parser

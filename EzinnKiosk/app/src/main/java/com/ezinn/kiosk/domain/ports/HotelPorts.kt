@@ -75,7 +75,8 @@ interface IKeyCardAuthority {
         keySeq: Int,
         validFromEpochMs: Long,
         validUntilEpochMs: Long,
-        active: Boolean
+        active: Boolean,
+        cardKey: String = ""
     ): ByteArray
 
     fun buildRevokedPayload(roomNumber: String, keySeq: Int): ByteArray
@@ -92,7 +93,8 @@ interface IKeyCardAuthority {
         keySeq: Int,
         payloadHex: String,
         validFromEpochMs: Long,
-        validUntilEpochMs: Long
+        validUntilEpochMs: Long,
+        roomAccessKey: String = ""
     )
 
     suspend fun updateKeyValidity(

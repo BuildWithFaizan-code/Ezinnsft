@@ -1,13 +1,11 @@
 package com.ezinn.kiosk.ui.screens
 
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,48 +40,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ezinn.kiosk.ui.theme.EzinnColors
+import com.ezinn.kiosk.R
+import com.ezinn.kiosk.ui.components.HotelLottie
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * GPU-light animated concierge attract loop (eliminates heavy media codec leaks during 24/7 idle runs).
- */
+/** Warm, calm attract screen for the always-on hotel kiosk. */
 @Composable
 fun IdleScreen(onWake: () -> Unit) {
     val inf = rememberInfiniteTransition(label = "idle")
-    val phase by inf.animateFloat(
-        initialValue = 0f,
+    val ctaAlpha by inf.animateFloat(
+        initialValue = 0.86f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-        label = "ring"
-    )
-    val glowPulse by inf.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
-        label = "glow"
+        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
+        label = "cta"
     )
 
     var clockText by remember { mutableStateOf("") }
     var dateText by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
-        val tFmt = SimpleDateFormat("HH:mm", Locale.US)
-        val dFmt = SimpleDateFormat("EEEE, MMM d", Locale.US)
+        val timeFormat = SimpleDateFormat("HH:mm", Locale.US)
+        val dateFormat = SimpleDateFormat("EEEE, MMM d", Locale.US)
         while (true) {
             val now = Date()
-            clockText = tFmt.format(now)
-            dateText = dFmt.format(now)
+            clockText = timeFormat.format(now)
+            dateText = dateFormat.format(now)
             delay(15_000)
         }
     }
@@ -91,7 +83,7 @@ fun IdleScreen(onWake: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF04070D), Color(0xFF0A1424), Color(0xFF060A11))
+                    listOf(Color(0xFFF8FAF7), Color(0xFFF0F5F0), Color(0xFFFAFBF9))
                 )
             )
             .clickable(
@@ -101,100 +93,127 @@ fun IdleScreen(onWake: () -> Unit) {
             ),
         contentAlignment = Alignment.Center
     ) {
-        // Subtle animated concierge pulse rings
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height * 0.46f)
-            val baseR = size.minDimension * 0.22f
-            for (i in 0..2) {
-                val p = (phase + i * 0.33f) % 1f
-                val radius = baseR + p * (size.minDimension * 0.28f)
-                val alpha = (1f - p) * 0.24f
-                drawCircle(
-                    color = EzinnColors.CyanGlow.copy(alpha = alpha),
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = 3f)
-                )
-            }
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 40.dp, vertical = 56.dp),
+                .padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(clockText, fontSize = 54.sp, fontWeight = FontWeight.Light, color = EzinnColors.TextPrimary)
-                Text(dateText, fontSize = 18.sp, color = EzinnColors.TextSecondary, letterSpacing = 1.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(EzinnColors.CyanGlow),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("EZ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 21.sp)
+                    }
+                    Spacer(Modifier.width(13.dp))
+                    Column {
+                        Text("EZinn", color = EzinnColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("HOTEL CONCIERGE", color = EzinnColors.TextMuted, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(clockText, color = EzinnColors.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                    Text(dateText, color = EzinnColors.TextSecondary, fontSize = 13.sp)
+                }
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .clip(CircleShape)
-                        .background(EzinnColors.CyanGlow.copy(alpha = 0.12f))
-                        .border(2.dp, EzinnColors.CyanGlow.copy(alpha = glowPulse), CircleShape),
-                    contentAlignment = Alignment.Center
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.9f),
+                shape = RoundedCornerShape(34.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, EzinnColors.BorderSubtle),
+                shadowElevation = 8.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("EZinn", color = EzinnColors.CyanGlow, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                }
-                Spacer(Modifier.height(28.dp))
-                Text(
-                    "SELF-SERVICE HOTEL CONCIERGE",
-                    color = EzinnColors.CyanGlow,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.sp
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Check In, Extend Your Stay\nor Check Out in Seconds",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = EzinnColors.TextPrimary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf("24/7 Instant Key", "USD $ & EUR € Accepted", "Passport & ID Ready").forEach { tag ->
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = EzinnColors.SurfaceElevated.copy(alpha = 0.85f),
-                            border = BorderStroke(1.dp, EzinnColors.BorderBright)
-                        ) {
-                            Text(
-                                tag,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                color = EzinnColors.TextSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                    Box(
+                        modifier = Modifier
+                            .size(118.dp)
+                            .clip(CircleShape)
+                            .background(EzinnColors.SurfaceHighlight),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        HotelLottie(animationRes = R.raw.hotel_isometric, modifier = Modifier.size(110.dp))
+                    }
+                    Text(
+                        "WELCOME TO EZINN",
+                        color = EzinnColors.CyanGlow,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
+                    )
+                    Text(
+                        "A smoother stay\nstarts here",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = EzinnColors.TextPrimary,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 44.sp
+                    )
+                    Text(
+                        "Check in, extend your stay, or check out in a few simple steps.",
+                        color = EzinnColors.TextSecondary,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("USD & EUR", "Instant room key", "24/7 help").forEach { label ->
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = EzinnColors.BgObsidian,
+                                border = BorderStroke(1.dp, EzinnColors.BorderSubtle)
+                            ) {
+                                Text(
+                                    label,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                                    color = EzinnColors.TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
+                    }
+
+                    Button(
+                        onClick = onWake,
+                        modifier = Modifier.fillMaxWidth().height(58.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EzinnColors.CyanGlow.copy(alpha = ctaAlpha), contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(23.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("Tap to get started", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = EzinnColors.CyanGlow.copy(alpha = 0.14f * glowPulse + 0.08f),
-                border = BorderStroke(1.5.dp, EzinnColors.CyanGlow.copy(alpha = glowPulse))
+                shape = RoundedCornerShape(18.dp),
+                color = EzinnColors.SurfaceHighlight,
+                border = BorderStroke(1.dp, EzinnColors.BorderSubtle)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 36.dp, vertical = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.TouchApp, contentDescription = null, tint = EzinnColors.CyanGlow, modifier = Modifier.size(32.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        "TOUCH ANYWHERE TO BEGIN",
-                        color = EzinnColors.TextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp
-                    )
-                }
+                Text(
+                    "Need a hand? Our front desk team is ready to help.",
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 13.dp),
+                    color = EzinnColors.TextSecondary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }

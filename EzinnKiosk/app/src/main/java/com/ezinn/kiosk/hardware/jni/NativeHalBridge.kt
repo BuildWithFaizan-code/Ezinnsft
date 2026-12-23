@@ -59,6 +59,18 @@ object NativeHalBridge {
         active: Boolean
     ): ByteArray
 
+    external fun nativeEncodeRoomCardSectorV2(
+        cardKey: String,
+        bookingId: String,
+        roomNumber: String,
+        keySeq: Int,
+        validUntilSec: Long,
+        active: Boolean
+    ): ByteArray
+
+    external fun nativeFormatBlock4Key(secretKey: String): ByteArray
+    external fun nativeParseBlock4Key(block16: ByteArray): String
+
     external fun nativeVerifyRoomCardSector(sector48: ByteArray): Boolean
 
     fun encodeRoomCardSector(
@@ -71,6 +83,42 @@ object NativeHalBridge {
     ): ByteArray? {
         if (!isLoaded) return null
         return nativeEncodeRoomCardSector(bookingId, roomNumber, keySeq, validFromSec, validUntilSec, active)
+    }
+
+    fun encodeRoomCardSectorV2(
+        cardKey: String,
+        bookingId: String,
+        roomNumber: String,
+        keySeq: Int,
+        validUntilSec: Long,
+        active: Boolean
+    ): ByteArray? {
+        if (!isLoaded) return null
+        return nativeEncodeRoomCardSectorV2(cardKey, bookingId, roomNumber, keySeq, validUntilSec, active)
+    }
+
+    fun formatBlock4Key(secretKey: String): ByteArray {
+        if (isLoaded) {
+            return nativeFormatBlock4Key(secretKey)
+        }
+        val out = ByteArray(16)
+        val raw = secretKey.toByteArray(Charsets.US_ASCII)
+        System.arraycopy(raw, 0, out, 0, minOf(raw.size, 16))
+        return out
+    }
+
+    fun parseBlock4Key(block16: ByteArray): String {
+        if (block16.size < 16) return ""
+        if (isLoaded) {
+            return nativeParseBlock4Key(block16)
+        }
+        var len = 0
+        while (len < 16 && block16[len] != 0.toByte() && block16[len] != 0xFF.toByte()) {
+            val b = block16[len].toInt() and 0xFF
+            if (b < 0x20 || b > 0x7E) return ""
+            len++
+        }
+        return String(block16, 0, len, Charsets.US_ASCII).trim()
     }
 
     fun parseMrz(rawMrz: String, curYear: Int? = null, curMonth: Int? = null, curDay: Int? = null): ScannedIdData {

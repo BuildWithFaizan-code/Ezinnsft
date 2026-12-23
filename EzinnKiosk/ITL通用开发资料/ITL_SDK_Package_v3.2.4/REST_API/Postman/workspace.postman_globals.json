@@ -1,0 +1,39 @@
+{
+	"id": "300b240c-08dc-44cf-8b94-c2e85a47acec",
+	"values": [
+		{
+			"key": "ComPort",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "SspAddress",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "Currency",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "deviceID",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "bearerToken",
+			"value": "",
+			"type": "default",
+			"enabled": true
+		}
+	],
+	"name": "Globals",
+	"_postman_variable_scope": "globals",
+	"_postman_exported_at": "2025-08-06T12:06:12.583Z",
+	"_postman_exported_using": "Postman/11.54.1"
+}

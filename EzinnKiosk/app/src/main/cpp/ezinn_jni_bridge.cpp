@@ -75,17 +75,21 @@ JNIEXPORT jintArray JNICALL
 Java_com_ezinn_kiosk_hardware_jni_NativeHalBridge_nativeK750QuerySensors(JNIEnv* env, jobject) {
     std::lock_guard<std::mutex> lock(gK750Mutex);
     K750SensorStatus st = gK750.querySensors();
-    jint vals[7] = {
+    jint vals[11] = {
         st.ok ? 1 : 0,
         st.hopperEmpty ? 1 : 0,
         st.hopperPreEmpty ? 1 : 0,
         st.cardAtMouth ? 1 : 0,
         st.cardAtRfPos ? 1 : 0,
         st.cardJammed ? 1 : 0,
-        st.errorCode
+        st.errorCode,
+        static_cast<jint>(st.rawBytes[0]),
+        static_cast<jint>(st.rawBytes[1]),
+        static_cast<jint>(st.rawBytes[2]),
+        static_cast<jint>(st.rawBytes[3])
     };
-    jintArray out = env->NewIntArray(7);
-    env->SetIntArrayRegion(out, 0, 7, vals);
+    jintArray out = env->NewIntArray(11);
+    env->SetIntArrayRegion(out, 0, 11, vals);
     return out;
 }
 
@@ -99,6 +103,7 @@ Java_com_ezinn_kiosk_hardware_jni_NativeHalBridge_nativeK750TransportCmd(JNIEnv*
         case 3: return gK750.ejectCardOut();
         case 4: return gK750.enableFrontIntake();
         case 5: return gK750.captureToRecycleBox();
+        case 6: return gK750.captureCard();
         default: return -200;
     }
 }
@@ -125,18 +130,21 @@ Java_com_ezinn_kiosk_hardware_jni_NativeHalBridge_nativeK750WriteSectorBlocks(
     env->GetByteArrayRegion(key6, 0, 6, kBuf);
     env->GetByteArrayRegion(payload48, 0, 48, pBuf);
 
-    int rc = gK750.s50LoadKey(0x60, static_cast<uint8_t>(sector), reinterpret_cast<const uint8_t*>(kBuf));
-    if (rc != 0) return rc;
+    int rc = gK750.s50LoadKey(0x30, static_cast<uint8_t>(sector), reinterpret_cast<const uint8_t*>(kBuf));
+    if (rc != 0) {
+        rc = gK750.s50LoadKey(0x60, static_cast<uint8_t>(sector), reinterpret_cast<const uint8_t*>(kBuf));
+    }
+    if (rc != 0) return -1000 - rc;
 
     for (uint8_t b = 0; b < 3; ++b) {
         rc = gK750.s50WriteBlock(static_cast<uint8_t>(sector), b, reinterpret_cast<const uint8_t*>(pBuf + b * 16));
-        if (rc != 0) return rc;
+        if (rc != 0) return -2000 - rc;
     }
     // Immediate read-back verify
     uint8_t verifyBuf[48]{};
     for (uint8_t b = 0; b < 3; ++b) {
         rc = gK750.s50ReadBlock(static_cast<uint8_t>(sector), b, verifyBuf + b * 16);
-        if (rc != 0) return rc;
+        if (rc != 0) return -3000 - rc;
     }
     return (std::memcmp(verifyBuf, pBuf, 48) == 0) ? 0 : -4;
 }
@@ -149,7 +157,8 @@ Java_com_ezinn_kiosk_hardware_jni_NativeHalBridge_nativeK750ReadSectorBlocks(
     if (!key6 || env->GetArrayLength(key6) < 6) return nullptr;
     jbyte kBuf[6]{};
     env->GetByteArrayRegion(key6, 0, 6, kBuf);
-    if (gK750.s50LoadKey(0x60, static_cast<uint8_t>(sector), reinterpret_cast<const uint8_t*>(kBuf)) != 0) {
+    if (gK750.s50LoadKey(0x30, static_cast<uint8_t>(sector), reinterpret_cast<const uint8_t*>(kBuf)) != 0 &&
+        gK750.s50LoadKey(0x60, static_cast<uint8_t>(sector), reinterpret_cast<const uint8_t*>(kBuf)) != 0) {
         return nullptr;
     }
     uint8_t buf[48]{};
@@ -323,6 +332,42 @@ Java_com_ezinn_kiosk_hardware_jni_NativeHalBridge_nativeEncodeRoomCardSector(
         active == JNI_TRUE
     );
     return toJByteArray(env, encoded.data(), encoded.size());
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_ezinn_kiosk_hardware_jni_NativeHalBridge_nativeEncodeRoomCardSectorV2(
+    JNIEnv* env, jobject,
+    jstring cardKey, jstring bookingId, jstring roomNumber,
+    jint keySeq, jlong validUntilSec, jboolean active
+) {
+    auto encoded = CardCrypto::encodeRoomKey48V2(
+        toStdString(env, cardKey),
+        toStdString(env, bookingId),
+        toStdString(env, roomNumber),
+        keySeq,
+        validUntilSec,
+        active == JNI_TRUE
+    );
+    return toJByteArray(env, encoded.data(), encoded.size());
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_ezinn_kiosk_hardware_jni_NativeHalBridge_nativeFormatBlock4Key(
+    JNIEnv* env, jobject, jstring secretKey
+) {
+    auto buf = CardCrypto::formatBlock4Key16(toStdString(env, secretKey));
+    return toJByteArray(env, buf.data(), buf.size());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_ezinn_kiosk_hardware_jni_NativeHalBridge_nativeParseBlock4Key(
+    JNIEnv* env, jobject, jbyteArray block16
+) {
+    if (!block16 || env->GetArrayLength(block16) < 16) return env->NewStringUTF("");
+    jbyte buf[16]{};
+    env->GetByteArrayRegion(block16, 0, 16, buf);
+    std::string key = CardCrypto::parseBlock4Key16(reinterpret_cast<const uint8_t*>(buf));
+    return env->NewStringUTF(key.c_str());
 }
 
 JNIEXPORT jboolean JNICALL

@@ -201,4 +201,228 @@ class CheckpointVerificationTest {
         assertTrue(changePlan.possible)
         assertEquals(3500L, changePlan.totalCents)
     }
+
+    @Test
+    fun checkpoint6_universalDocumentScanParserAndImagePath() {
+        val wintoneJson = """
+            {
+              "source": "KR160_WINTONE",
+              "mainId": 5,
+              "docTitle": "Driver License",
+              "imagePath": "/data/user/0/com.ezinn.kiosk.debug/cache/kr160_scan_1.jpg",
+              "fields": {
+                "Name": "RAJESH KUMAR",
+                "License Number": "MH1220190045123",
+                "Date of Birth": "1992-05-18",
+                "Valid Until": "2034-05-17",
+                "Nationality": "IND"
+              },
+              "barcodes": [],
+              "ocrText": ""
+            }
+        """.trimIndent()
+        val parsed = com.ezinn.kiosk.domain.id.DocumentScanParser.parseCapture(wintoneJson)
+        assertTrue(parsed.mrzCheckPassed)
+        assertFalse(parsed.isExpired)
+        assertEquals(IdDocumentType.DRIVING_LICENSE, parsed.documentType)
+        assertEquals("RAJESH KUMAR", parsed.fullName)
+        assertEquals("MH1220190045123", parsed.documentNumber)
+        assertEquals("1992-05-18", parsed.dateOfBirth)
+        assertEquals("2034-05-17", parsed.expiryDate)
+        assertEquals("/data/user/0/com.ezinn.kiosk.debug/cache/kr160_scan_1.jpg", parsed.scannedImagePath)
+
+        // OCR-only fallback when Wintone template is unknown (mainId = -1)
+        val ocrOnlyJson = """
+            {
+              "source": "KR160_WINTONE",
+              "mainId": -1,
+              "docTitle": "",
+              "imagePath": "/tmp/scan_any_id.jpg",
+              "fields": {},
+              "barcodes": [],
+              "ocrText": "REPUBLIC OF INDIA\nDRIVING LICENCE\nDL No: DL0420180012345\nName: PRIYA SHARMA\nDOB: 12/08/1995\nValid Till: 11/08/2035"
+            }
+        """.trimIndent()
+        val ocrParsed = com.ezinn.kiosk.domain.id.DocumentScanParser.parseCapture(ocrOnlyJson)
+        assertTrue(ocrParsed.mrzCheckPassed)
+        assertFalse(ocrParsed.isExpired)
+        assertEquals(IdDocumentType.DRIVING_LICENSE, ocrParsed.documentType)
+        assertEquals("PRIYA SHARMA", ocrParsed.fullName)
+        assertEquals("DL0420180012345", ocrParsed.documentNumber)
+        assertEquals("1995-08-12", ocrParsed.dateOfBirth)
+        assertEquals("2035-08-11", ocrParsed.expiryDate)
+        assertEquals("/tmp/scan_any_id.jpg", ocrParsed.scannedImagePath)
+
+        // Real Gujarat Driving Licence OCR layout with space in DL # and next-line expiry
+        val gjDlJson = """
+            {
+              "source": "KR160_WINTONE",
+              "mainId": -1,
+              "docTitle": "",
+              "imagePath": "/tmp/gj_dl.jpg",
+              "fields": {},
+              "barcodes": [],
+              "ocrText": "Indian Union Driving Licence\nIssued by Government of Gujarat\nGJ05 20120009336\nIssue Date\n29-02-2012\nValidity ( NT ) Validity ( TR )\n28-02-2032\nVINAY PANCHAL\nBirth : 01-11-1993"
+            }
+        """.trimIndent()
+        val gjParsed = com.ezinn.kiosk.domain.id.DocumentScanParser.parseCapture(gjDlJson)
+        assertTrue(gjParsed.mrzCheckPassed)
+        assertEquals(IdDocumentType.DRIVING_LICENSE, gjParsed.documentType)
+        assertEquals("VINAY PANCHAL", gjParsed.fullName)
+        assertEquals("GJ0520120009336", gjParsed.documentNumber)
+        assertEquals("1993-11-01", gjParsed.dateOfBirth)
+        assertEquals("2032-02-28", gjParsed.expiryDate)
+    }
+
+    @Test
+    fun checkpoint7_fiveDemoRoomsFixedSpecialKeyCycle() {
+        val demoRooms = listOf(
+            RoomInfo("101", "STD_QUEEN", 1, "Wing A", 11000L, 10000L, RoomStatus.AVAILABLE, false, "EZN-R101-A9X4"),
+            RoomInfo("102", "STD_QUEEN", 1, "Wing A", 11800L, 10800L, RoomStatus.AVAILABLE, false, "EZN-R102-B7M2"),
+            RoomInfo("201", "DLX_KING", 2, "Wing B", 15000L, 14000L, RoomStatus.AVAILABLE, false, "EZN-R201-C5P8"),
+            RoomInfo("202", "DLX_KING", 2, "Wing B", 16500L, 15500L, RoomStatus.AVAILABLE, false, "EZN-R202-D3K6"),
+            RoomInfo("301", "FAM_DBL", 3, "Wing C", 18000L, 16500L, RoomStatus.AVAILABLE, false, "EZN-R301-E8W1")
+        )
+        assertEquals(5, demoRooms.size)
+        assertEquals(5, demoRooms.map { it.roomAccessKey }.toSet().size)
+
+        val sim = SimulatorEngine()
+        val chosen = demoRooms[0]
+        val sector48 = RoomCardPayloadCodec.encodeJvm("BK-101", chosen.roomNumber, 1, 1797400000L, 1797486400L, true)
+        val uid = sim.dispenseAndEncodeNewCard(sector48)
+        assertNotNull(uid)
+
+        val hexToBytes = { h: String -> h.chunked(2).map { it.toInt(16).toByte() }.toByteArray() }
+        val tappedHex = sim.readVirtualCardSectorHex(uid!!)
+        assertEquals(96, tappedHex.length)
+        val decoded = RoomCardPayloadCodec.decode48Bytes(hexToBytes(tappedHex))
+        assertTrue(decoded.validMagic)
+        assertTrue(decoded.hmacValid)
+        assertTrue(decoded.activeFlag)
+        assertEquals("101", decoded.roomNumber)
+
+        val revoked = RoomCardPayloadCodec.encodeJvm("REVOKED", chosen.roomNumber, 2, 0L, 0L, false)
+        assertTrue(sim.captureAndRevokeCard(uid, revoked))
+        val afterRevoke = RoomCardPayloadCodec.decode48Bytes(hexToBytes(sim.readVirtualCardSectorHex(uid)))
+        assertFalse(afterRevoke.activeFlag)
+    }
+
+    @Test
+    fun checkpoint8_maxPayableFallbackWhenOnlyTwentyUsdInPayout() {
+        val onlyTwentyUsd = listOf(
+            DenominationStock(KioskCurrency.USD, 100L, recyclerCount = 0, cashboxCount = 3),
+            DenominationStock(KioskCurrency.USD, 500L, recyclerCount = 0, cashboxCount = 3),
+            DenominationStock(KioskCurrency.USD, 1000L, recyclerCount = 0, cashboxCount = 2),
+            DenominationStock(KioskCurrency.USD, 2000L, recyclerCount = 1, cashboxCount = 3),
+            DenominationStock(KioskCurrency.USD, 5000L, recyclerCount = 0, cashboxCount = 0)
+        )
+
+        // Exact $20 request -> dispenses $20 directly
+        val exact20 = ChangeCalculator.solveMaxPayablePlan(2000L, onlyTwentyUsd)
+        assertTrue(exact20.possible)
+        assertEquals(2000L, exact20.totalCents)
+        assertEquals(1, exact20.notesToDispense[2000L])
+
+        // $50 deposit refund when only $20 is in payout -> dispenses $20 max + $30 voucher
+        val partial50 = ChangeCalculator.solveMaxPayablePlan(5000L, onlyTwentyUsd)
+        assertFalse(partial50.possible)
+        assertEquals(2000L, partial50.totalCents)
+        assertEquals(1, partial50.notesToDispense[2000L])
+
+        // $15 change/refund when only $20 is in payout -> 0 payable (skips DispenseValue error)
+        val unpayable15 = ChangeCalculator.solveMaxPayablePlan(1500L, onlyTwentyUsd)
+        assertFalse(unpayable15.possible)
+        assertEquals(0L, unpayable15.totalCents)
+        assertTrue(unpayable15.notesToDispense.isEmpty())
+    }
+
+    @Test
+    fun checkpoint9_sector1Block4RfidKeyAndTenPercentRefundableDeposit() {
+        // 1. MIFARE Classic 1K Sector 1 (Blocks 4, 5, 6) safety guard — NEVER write Block 0 or Trailer Blocks 3, 7, 11, 15
+        assertEquals(1, com.ezinn.kiosk.hardware.hal.MifareKeyConfig.HOTEL_SECTOR)
+        assertEquals(4, com.ezinn.kiosk.hardware.hal.MifareKeyConfig.TARGET_BLOCK_4)
+        assertTrue(com.ezinn.kiosk.hardware.hal.MifareKeyConfig.isSafeDataBlock(4))
+        assertTrue(com.ezinn.kiosk.hardware.hal.MifareKeyConfig.isSafeDataBlock(5))
+        assertTrue(com.ezinn.kiosk.hardware.hal.MifareKeyConfig.isSafeDataBlock(6))
+        assertFalse(com.ezinn.kiosk.hardware.hal.MifareKeyConfig.isSafeDataBlock(0))
+        assertFalse(com.ezinn.kiosk.hardware.hal.MifareKeyConfig.isSafeDataBlock(3))
+        assertFalse(com.ezinn.kiosk.hardware.hal.MifareKeyConfig.isSafeDataBlock(7))
+        assertFalse(com.ezinn.kiosk.hardware.hal.MifareKeyConfig.isSafeDataBlock(11))
+        assertFalse(com.ezinn.kiosk.hardware.hal.MifareKeyConfig.isSafeDataBlock(15))
+
+        // 2. V2 Sector 1 encoding: Block 4 = 16B unique key string, Block 5 = room + booking, Block 6 = HMAC-SHA256
+        val generatedKey = RoomCardPayloadCodec.generateCardKey("5005")
+        assertTrue(generatedKey.startsWith("KEY_5005_") && generatedKey.length <= 16)
+
+        val sector48 = RoomCardPayloadCodec.encode48Bytes(
+            bookingId = "BK-5005TEST",
+            roomNumber = "5005",
+            keySeq = 1,
+            validFromEpochMs = 1797500000000L,
+            validUntilEpochMs = 1797586400000L,
+            active = true,
+            cardKey = generatedKey
+        )
+        assertEquals(48, sector48.size)
+        // Verify Block 4 (first 16 bytes) holds exact null-padded ASCII key string
+        assertEquals(generatedKey, NativeHalBridge.parseBlock4Key(sector48.copyOfRange(0, 16)))
+
+        val decoded = RoomCardPayloadCodec.decode48Bytes(sector48)
+        assertTrue(decoded.validMagic && decoded.hmacValid && decoded.activeFlag)
+        assertEquals(generatedKey, decoded.cardKey)
+        assertEquals("5005", decoded.roomNumber)
+
+        // Tamper 1 byte in Block 4 key -> HMAC in Block 6 must reject
+        val tampered = sector48.copyOf().also { it[4] = '9'.code.toByte() }
+        assertFalse(RoomCardPayloadCodec.decode48Bytes(tampered).hmacValid)
+
+        // Block-4-only (16-byte) fallback read still extracts exact key & room
+        val block4Only = RoomCardPayloadCodec.decode48Bytes(sector48.copyOfRange(0, 16))
+        assertTrue(block4Only.validMagic && block4Only.activeFlag)
+        assertEquals(generatedKey, block4Only.cardKey)
+        assertEquals("5005", block4Only.roomNumber)
+
+        // 3. 10% Refundable Cash Deposit math ($100 Room 5004 -> $10 deposit; $200 Room 5005 -> $20 deposit)
+        val dep100 = com.ezinn.kiosk.orchestrator.KioskOrchestrator.computeTenPercentDepositCents(10000L)
+        val dep200 = com.ezinn.kiosk.orchestrator.KioskOrchestrator.computeTenPercentDepositCents(20000L)
+        assertEquals(1000L, dep100)
+        assertEquals(2000L, dep200)
+
+        val stay200 = com.ezinn.kiosk.domain.model.StaySummary(
+            bookingId = "BK-5005TEST",
+            confirmationCode = "EZ500599",
+            guest = com.ezinn.kiosk.domain.model.GuestProfile(
+                guestId = "G1",
+                fullName = "VINAY PANCHAL",
+                documentType = IdDocumentType.DRIVING_LICENSE,
+                documentNumber = "GJ0520120009336",
+                nationality = "IND",
+                dateOfBirth = "1993-11-01",
+                expiryDate = "2032-02-28",
+                phone = "",
+                email = "",
+                mrzVerified = true
+            ),
+            roomNumber = "5005",
+            roomTypeName = "Standard Queen",
+            status = com.ezinn.kiosk.domain.model.BookingStatus.CHECKED_IN,
+            currency = KioskCurrency.USD,
+            nightlyRateCents = 20000L,
+            nights = 1,
+            checkInEpochMs = 1797500000000L,
+            checkOutEpochMs = 1797586400000L,
+            depositRequiredCents = dep200,
+            depositCollected = true,
+            depositRefunded = false,
+            totalChargesCents = 20000L, // $180 (90% room) + $20 (10% refundable cash deposit)
+            totalPaidCents = 20000L,
+            balanceDueCents = 0L,
+            activeCardUid = "A1B2C3D4",
+            keySeq = 1,
+            folioLines = emptyList(),
+            roomAccessKey = generatedKey
+        )
+        // Negative checkoutNetSettlementCents (-2000L) = $20.00 cash deposit refunded after card return!
+        assertEquals(-2000L, stay200.checkoutNetSettlementCents)
+    }
 }

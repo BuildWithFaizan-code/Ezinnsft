@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ezinn.kiosk.orchestrator.KioskOrchestrator
 import com.ezinn.kiosk.orchestrator.KioskUiState
-import com.ezinn.kiosk.ui.components.CashPaymentPanel
+import com.ezinn.kiosk.ui.components.KioskPaymentPanel
 import com.ezinn.kiosk.ui.components.PulsingHardwareBeacon
 import com.ezinn.kiosk.ui.components.ReceiptCardWidget
 import com.ezinn.kiosk.ui.theme.EzinnColors
@@ -88,12 +88,12 @@ fun TapOrLookupStayScreen(
             border = BorderStroke(1.dp, EzinnColors.BorderSubtle)
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Or Enter Booking Code / Room Number", style = MaterialTheme.typography.titleLarge, color = EzinnColors.TextPrimary)
+                Text("Or Enter 4-Digit Receipt Key Code / Room Number", style = MaterialTheme.typography.titleLarge, color = EzinnColors.TextPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        label = { Text("e.g. EZ103, EZ203, or 103") },
+                        label = { Text("4-Digit Key Code (e.g. 4829) or Room #") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         colors = fieldColors()
@@ -268,7 +268,10 @@ fun ExtendPaymentScreen(uiState: KioskUiState, orchestrator: KioskOrchestrator) 
     val stay = uiState.activeStay ?: return
     val cur = uiState.cashState.selectedCurrency
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp)) {
-        CashPaymentPanel(
+        KioskPaymentPanel(
+            paymentMethod = uiState.paymentMethod,
+            onSelectPaymentMethod = { orchestrator.switchPaymentMethod(it) },
+            stripeState = uiState.stripeState,
             cashState = uiState.cashState,
             allowCurrencySwitch = false,
             onSwitchCurrency = {},
@@ -276,7 +279,10 @@ fun ExtendPaymentScreen(uiState: KioskUiState, orchestrator: KioskOrchestrator) 
                 "Extend Room ${stay.roomNumber} (+${uiState.extendExtraNights} Nights)" to cur.formatCents(uiState.cashState.dueCents),
                 "Deposit Fee (Skipped on Extend)" to cur.formatCents(0L)
             ),
-            onConfirmSettlement = { orchestrator.confirmCashSettlementAndDispenseChange() },
+            onRefreshStripeQr = { orchestrator.refreshStripeQrSession() },
+            onCheckStripePaid = { orchestrator.checkStripePaymentNow() },
+            onSimulateStripePaid = { orchestrator.simulateStripePaymentSuccess() },
+            onConfirmCashSettlement = { orchestrator.confirmCashSettlementAndDispenseChange() },
             onCancelAndRefund = { orchestrator.cancelCurrentFlow("Guest cancelled extension payment") },
             simInsertNote = { c, amt -> orchestrator.hardware.simInsertBanknote(c.code, amt) },
             simInsertForbiddenCurrency = { orchestrator.hardware.simInsertBanknote("GBP", 2000L) }

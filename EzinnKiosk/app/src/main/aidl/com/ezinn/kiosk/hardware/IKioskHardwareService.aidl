@@ -16,6 +16,8 @@ interface IKioskHardwareService {
     boolean startCashSession(String currencyCode, in long[] inhibitedDenomsCents);
     void stopCashSession();
     long dispenseCash(String currencyCode, long targetCents);
+    String getCashRecyclerLevelsJson();
+    void setCashDispenseEnabled(boolean enabled);
 
     // K750 Room Key Dispenser
     String dispenseAndEncodeKey(String bookingId, String roomNumber, in byte[] sector48Payload);
@@ -32,6 +34,7 @@ interface IKioskHardwareService {
     // KR160 ID Scanner
     void startIdScan();
     void stopIdScan();
+    void triggerIdScanNow();
 
     // Simulator Injectors for real-time testing without physical cabinet
     void simTriggerIdScan(String mrzPayload);

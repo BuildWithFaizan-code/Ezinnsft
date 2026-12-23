@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import com.ezinn.kiosk.domain.payment.QrCodeGenerator
+import com.ezinn.kiosk.orchestrator.PaymentMethod
+import com.ezinn.kiosk.orchestrator.StripeQrUiState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +102,323 @@ fun PulsingHardwareBeacon(
             Text(title, style = MaterialTheme.typography.headlineMedium, color = EzinnColors.TextPrimary)
             Spacer(Modifier.height(6.dp))
             Text(subtitle, color = EzinnColors.TextSecondary, fontSize = 15.sp)
+        }
+    }
+}
+
+@Composable
+fun KioskPaymentPanel(
+    paymentMethod: PaymentMethod,
+    onSelectPaymentMethod: (PaymentMethod) -> Unit,
+    stripeState: StripeQrUiState,
+    cashState: CashSessionUiState,
+    allowCurrencySwitch: Boolean,
+    onSwitchCurrency: (KioskCurrency) -> Unit,
+    breakdownLines: List<Pair<String, String>>,
+    onRefreshStripeQr: () -> Unit,
+    onCheckStripePaid: () -> Unit = {},
+    onSimulateStripePaid: () -> Unit,
+    onConfirmCashSettlement: () -> Unit,
+    onCancelAndRefund: () -> Unit,
+    simInsertNote: (KioskCurrency, Long) -> Unit,
+    simInsertForbiddenCurrency: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+        // Payment Method Switcher: Stripe QR (Default) vs Cash
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            val qrSelected = paymentMethod == PaymentMethod.STRIPE_QR
+            Button(
+                onClick = { onSelectPaymentMethod(PaymentMethod.STRIPE_QR) },
+                enabled = cashState.insertedCents == 0L,
+                modifier = Modifier.weight(1f).height(58.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (qrSelected) EzinnColors.CyanGlow else EzinnColors.SurfaceElevated,
+                    contentColor = if (qrSelected) Color(0xFF041C18) else EzinnColors.TextPrimary
+                )
+            ) {
+                Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Scan & Pay (Stripe QR)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+            val cashSelected = paymentMethod == PaymentMethod.CASH
+            Button(
+                onClick = { onSelectPaymentMethod(PaymentMethod.CASH) },
+                enabled = cashState.acceptorReady && cashState.insertedCents == 0L,
+                modifier = Modifier.weight(1f).height(58.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (cashSelected) EzinnColors.CyanGlow else EzinnColors.SurfaceElevated,
+                    contentColor = if (cashSelected) Color(0xFF041C18) else EzinnColors.TextPrimary
+                )
+            ) {
+                Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (cashState.acceptorReady) "Pay with Cash" else "Cash Unavailable", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+        }
+
+        if (paymentMethod == PaymentMethod.STRIPE_QR) {
+            StripeQrPaymentPanel(
+                stripeState = stripeState,
+                cashState = cashState,
+                allowCurrencySwitch = allowCurrencySwitch,
+                onSwitchCurrency = onSwitchCurrency,
+                breakdownLines = breakdownLines,
+                onRefreshQr = onRefreshStripeQr,
+                onCheckPaid = onCheckStripePaid,
+                onSimulatePaid = onSimulateStripePaid,
+                onCancel = onCancelAndRefund
+            )
+        } else {
+            CashPaymentPanel(
+                cashState = cashState,
+                allowCurrencySwitch = allowCurrencySwitch,
+                onSwitchCurrency = onSwitchCurrency,
+                breakdownLines = breakdownLines,
+                onConfirmSettlement = onConfirmCashSettlement,
+                onCancelAndRefund = onCancelAndRefund,
+                simInsertNote = simInsertNote,
+                simInsertForbiddenCurrency = simInsertForbiddenCurrency
+            )
+        }
+    }
+}
+
+@Composable
+fun StripeQrPaymentPanel(
+    stripeState: StripeQrUiState,
+    cashState: CashSessionUiState,
+    allowCurrencySwitch: Boolean,
+    onSwitchCurrency: (KioskCurrency) -> Unit,
+    breakdownLines: List<Pair<String, String>>,
+    onRefreshQr: () -> Unit,
+    onCheckPaid: () -> Unit = {},
+    onSimulatePaid: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val cur = cashState.selectedCurrency
+    val qrBitmap = remember(stripeState.checkoutUrl) {
+        QrCodeGenerator.generateBitmap(stripeState.checkoutUrl, 560)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+        if (cashState.active && cashState.acceptorReady) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = EzinnColors.SuccessBg,
+                border = BorderStroke(1.dp, EzinnColors.EmeraldOk.copy(alpha = 0.6f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.Payments, contentDescription = null, tint = EzinnColors.EmeraldOk, modifier = Modifier.size(20.dp))
+                    Text(
+                        "Dual Mode Live: Cash Acceptor Ready (insert ${cur.code} notes anytime) or scan Stripe QR below",
+                        color = EzinnColors.EmeraldOk,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+        if (cashState.active && !cashState.acceptorReady) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = EzinnColors.WarnBg,
+                border = BorderStroke(1.dp, EzinnColors.AmberGold.copy(alpha = 0.6f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.WarningAmber, contentDescription = null, tint = EzinnColors.AmberGold, modifier = Modifier.size(20.dp))
+                    Text(
+                        "Cash is temporarily unavailable. Continue with Stripe; the cash option will enable if the dispenser reconnects.",
+                        color = EzinnColors.AmberGold,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+        if (allowCurrencySwitch) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                KioskCurrency.entries.forEach { c ->
+                    val selected = c == cur
+                    Button(
+                        onClick = { onSwitchCurrency(c) },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selected) EzinnColors.CyanGlow else EzinnColors.SurfaceHighlight,
+                            contentColor = if (selected) Color(0xFF041C18) else EzinnColors.TextPrimary
+                        )
+                    ) {
+                        Text("${c.symbol}  ${c.displayName}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                }
+            }
+        }
+
+        // Breakdown & Total Due
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = EzinnColors.SurfaceElevated,
+            border = BorderStroke(1.dp, EzinnColors.CyanGlow.copy(alpha = 0.45f))
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                breakdownLines.forEach { (k, v) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(k, color = EzinnColors.TextSecondary, fontSize = 15.sp)
+                        Text(v, color = EzinnColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = EzinnColors.BorderSubtle)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("TOTAL DUE", color = EzinnColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(cur.formatCents(cashState.dueCents), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = EzinnColors.CyanGlow)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (stripeState.hasConfiguredKey) EzinnColors.EmeraldOk.copy(alpha = 0.16f) else EzinnColors.AmberGold.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, if (stripeState.hasConfiguredKey) EzinnColors.EmeraldOk else EzinnColors.AmberGold)
+                    ) {
+                        Text(
+                            stripeState.keyModeLabel,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            color = if (stripeState.hasConfiguredKey) EzinnColors.EmeraldOk else EzinnColors.AmberGold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        // QR Code Card
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = EzinnColors.SurfaceElevated,
+            border = BorderStroke(1.5.dp, if (stripeState.isPaid) EzinnColors.EmeraldOk else EzinnColors.CyanGlow.copy(alpha = 0.55f))
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    "Scan QR Code with Your Phone to Pay",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = EzinnColors.TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Apple Pay  •  Google Pay  •  Credit / Debit Card  •  Stripe Checkout",
+                    color = EzinnColors.SkyAccent,
+                    fontSize = 14.sp
+                )
+
+                if (stripeState.isLoading) {
+                    Box(modifier = Modifier.size(260.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = EzinnColors.CyanGlow, modifier = Modifier.size(56.dp))
+                    }
+                } else if (qrBitmap != null) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White,
+                        border = BorderStroke(3.dp, EzinnColors.CyanGlow)
+                    ) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "Stripe Checkout QR Code",
+                            modifier = Modifier.padding(14.dp).size(240.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (!stripeState.isPaid && stripeState.errorMessage == null) {
+                        CircularProgressIndicator(
+                            color = EzinnColors.CyanGlow,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(
+                        stripeState.errorMessage ?: stripeState.statusMessage,
+                        color = if (stripeState.errorMessage != null) EzinnColors.CoralError else EzinnColors.EmeraldOk,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedButton(
+                        onClick = onRefreshQr,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Refresh QR", fontWeight = FontWeight.Bold)
+                    }
+                    if (stripeState.isSimulated || !stripeState.hasConfiguredKey) {
+                        Button(
+                            onClick = onSimulatePaid,
+                            modifier = Modifier.weight(1.4f).height(52.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EzinnColors.EmeraldOk,
+                                contentColor = Color(0xFF041C18)
+                            )
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Simulate Phone Payment Paid", fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Button(
+                            onClick = onCheckPaid,
+                            modifier = Modifier.weight(1.4f).height(52.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EzinnColors.EmeraldOk,
+                                contentColor = Color(0xFF041C18)
+                            )
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("I've Paid — Check Now", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick = onCancel,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, EzinnColors.CoralError.copy(alpha = 0.6f))
+        ) {
+            Text("Cancel Payment", color = EzinnColors.CoralError, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
     }
 }
@@ -422,6 +745,43 @@ fun ReceiptCardWidget(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+
+            if (receipt.bookingCode.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = EzinnColors.WarnBg,
+                    border = BorderStroke(2.dp, EzinnColors.AmberGold)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                "KEY / BOOKING CODE",
+                                color = EzinnColors.AmberGold,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                "Enter this 4-digit code to retrieve, extend, or check out",
+                                color = EzinnColors.TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Text(
+                            receipt.bookingCode,
+                            color = EzinnColors.TextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 30.sp
+                        )
+                    }
+                }
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = EzinnColors.BorderSubtle)

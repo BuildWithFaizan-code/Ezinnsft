@@ -37,7 +37,8 @@ data class RoomEntity(
     val rateEurCents: Long,
     val status: String, // AVAILABLE | OCCUPIED | DIRTY | MAINTENANCE
     val lockOwnerKioskId: String?,
-    val lockExpiresAtEpochMs: Long?
+    val lockExpiresAtEpochMs: Long?,
+    val roomAccessKey: String = ""
 )
 
 @Entity(tableName = "temp_pms_guests")
@@ -114,5 +115,6 @@ data class RoomKeyEntity(
     val validFromEpochMs: Long,
     val validUntilEpochMs: Long,
     val issuedAtEpochMs: Long,
-    val revokedAtEpochMs: Long?
+    val revokedAtEpochMs: Long?,
+    val roomAccessKey: String = ""
 )

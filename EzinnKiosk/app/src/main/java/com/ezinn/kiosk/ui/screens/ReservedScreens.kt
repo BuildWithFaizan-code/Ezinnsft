@@ -22,15 +22,22 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ezinn.kiosk.orchestrator.KioskOrchestrator
+import com.ezinn.kiosk.orchestrator.KioskUiState
 import com.ezinn.kiosk.ui.components.PulsingHardwareBeacon
 import com.ezinn.kiosk.ui.theme.EzinnColors
 
@@ -38,17 +45,29 @@ import com.ezinn.kiosk.ui.theme.EzinnColors
  * Reserved expansion slot for Check-in Reservation (Retrieve Booking) & QR Code Reader.
  */
 @Composable
-fun RetrieveBookingReservedSlotScreen(onBackToWelcome: () -> Unit) {
+fun RetrieveBookingReservedSlotScreen(
+    uiState: KioskUiState,
+    orchestrator: KioskOrchestrator,
+    onBackToWelcome: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         PulsingHardwareBeacon(
             icon = Icons.Default.QrCodeScanner,
-            title = "Retrieve Online Reservation (Reserved Slot)",
-            subtitle = "QR Code Reader & Cloud PMS Booking Retrieval slot is pre-wired for the upcoming PMS & QR module.",
+            title = "Retrieve Booking by 4-Digit Key Code",
+            subtitle = "Enter the 4-digit Key Code printed at the top of your receipt to retrieve your booking.",
             accentColor = EzinnColors.SkyAccent
         )
+
+        if (!uiState.lookupError.isNullOrBlank()) {
+            Surface(shape = RoundedCornerShape(14.dp), color = EzinnColors.ErrorBg, border = BorderStroke(1.dp, EzinnColors.CoralError)) {
+                Text(uiState.lookupError, modifier = Modifier.padding(16.dp), color = EzinnColors.CoralError, fontWeight = FontWeight.Medium)
+            }
+        }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -56,11 +75,25 @@ fun RetrieveBookingReservedSlotScreen(onBackToWelcome: () -> Unit) {
             color = EzinnColors.SurfaceElevated,
             border = BorderStroke(1.dp, EzinnColors.BorderSubtle)
         ) {
-            Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Architecture Slot Status", style = MaterialTheme.typography.titleLarge, color = EzinnColors.TextPrimary)
-                Text("• IPmsGateway.findReservation() boundary active", color = EzinnColors.TextSecondary)
-                Text("• IQrScanner USB CMOS slot reserved in HAL", color = EzinnColors.TextSecondary)
-                Text("• Will activate automatically when Cloud PMS API is connected", color = EzinnColors.SkyAccent)
+            Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Enter 4-Digit Receipt Key Code", style = MaterialTheme.typography.titleLarge, color = EzinnColors.TextPrimary)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text("4-Digit Key Code (e.g. 4829) or Room #") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        colors = fieldColors()
+                    )
+                    Button(
+                        onClick = { orchestrator.lookupStayManually(query) },
+                        modifier = Modifier.height(56.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EzinnColors.CyanGlow, contentColor = Color(0xFF041A16))
+                    ) {
+                        Text("Retrieve Stay", fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
 
@@ -68,7 +101,7 @@ fun RetrieveBookingReservedSlotScreen(onBackToWelcome: () -> Unit) {
             onClick = onBackToWelcome,
             modifier = Modifier.fillMaxWidth().height(60.dp),
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = EzinnColors.CyanGlow, contentColor = Color(0xFF041A16))
+            colors = ButtonDefaults.buttonColors(containerColor = EzinnColors.SurfaceElevated, contentColor = EzinnColors.TextPrimary)
         ) {
             Text("Return to Welcome Screen", fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }

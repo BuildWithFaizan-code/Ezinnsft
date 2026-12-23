@@ -33,6 +33,7 @@ fun KioskRootApp(orchestrator: KioskOrchestrator) {
                 val backAction: (() -> Unit)? = when (uiState.screen) {
                     KioskScreen.CHECKIN_ROOM_TYPE,
                     KioskScreen.RESERVE_RETRIEVE,
+                    KioskScreen.ROOM_KEY_DEMO,
                     KioskScreen.EXTEND_TAP_OR_LOOKUP,
                     KioskScreen.CHECKOUT_TAP_OR_LOOKUP -> ({ orchestrator.cancelCurrentFlow("Returned to Welcome") })
                     KioskScreen.CHECKIN_SCAN_ID -> ({ orchestrator.startWalkInCheckIn() })
@@ -66,8 +67,11 @@ fun KioskRootApp(orchestrator: KioskOrchestrator) {
                             onCheckInWalkIn = { orchestrator.startWalkInCheckIn() },
                             onRetrieveBooking = { orchestrator.openRetrieveReservationSlot() },
                             onExtendStay = { orchestrator.startExtendStay() },
-                            onCheckOut = { orchestrator.startCheckOut() }
+                            onCheckOut = { orchestrator.startCheckOut() },
+                            onOpenRoomKeyDemo = { orchestrator.openRoomKeyDemo() }
                         )
+
+                        KioskScreen.ROOM_KEY_DEMO -> RoomKeyDemoScreen(uiState, orchestrator)
 
                         KioskScreen.CHECKIN_ROOM_TYPE -> CheckInRoomTypeScreen(uiState, orchestrator)
                         KioskScreen.CHECKIN_SCAN_ID -> CheckInScanIdScreen(uiState, orchestrator)
@@ -78,6 +82,8 @@ fun KioskRootApp(orchestrator: KioskOrchestrator) {
                         KioskScreen.CHECKIN_COMPLETE -> CheckInCompleteScreen(uiState, orchestrator)
 
                         KioskScreen.RESERVE_RETRIEVE -> RetrieveBookingReservedSlotScreen(
+                            uiState = uiState,
+                            orchestrator = orchestrator,
                             onBackToWelcome = { orchestrator.cancelCurrentFlow("Closed reserved slot") }
                         )
 

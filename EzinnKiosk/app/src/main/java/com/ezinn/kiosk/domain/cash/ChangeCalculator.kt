@@ -36,7 +36,22 @@ object ChangeCalculator {
      * Uses bounded DFS with memoization over descending denominations (handles non-greedy gaps such as
      * dispensing 60 using 20x3 when 50s are empty).
      */
-    fun solveChangePlan(targetCents: Long, stock: List<DenominationStock>): ChangePlan {
+    fun solveChangePlan(targetCents: Long, stock: List<DenominationStock>): ChangePlan =
+        solvePlanInternal(targetCents, stock, exactOnly = true)
+
+    /**
+     * Finds the exact change plan if possible, or else the largest payable subset <= [targetCents]
+     * from [stock]. Prevents sending doomed DispenseValue commands when only a $20 note (or partial
+     * float) is stored in the ITL payout unit.
+     */
+    fun solveMaxPayablePlan(targetCents: Long, stock: List<DenominationStock>): ChangePlan =
+        solvePlanInternal(targetCents, stock, exactOnly = false)
+
+    private fun solvePlanInternal(
+        targetCents: Long,
+        stock: List<DenominationStock>,
+        exactOnly: Boolean
+    ): ChangePlan {
         if (targetCents == 0L) {
             return ChangePlan(possible = true, notesToDispense = emptyMap(), totalCents = 0L)
         }
@@ -59,16 +74,25 @@ object ChangeCalculator {
             suffixMax[i] = suffixMax[i + 1] + values[i] * counts[i]
         }
 
-        if (suffixMax[0] < targetCents) {
+        if (exactOnly && suffixMax[0] < targetCents) {
             return ChangePlan(false, emptyMap(), 0L, "Insufficient total recycler float")
         }
 
         val chosen = IntArray(available.size)
+        val bestChosen = IntArray(available.size)
+        var bestSum = 0L
         val deadStates = HashSet<Long>()
 
-        fun dfs(idx: Int, rem: Long): Boolean {
+        fun dfs(idx: Int, rem: Long, currentSum: Long): Boolean {
+            if (currentSum > bestSum) {
+                bestSum = currentSum
+                chosen.copyInto(bestChosen)
+            }
             if (rem == 0L) return true
-            if (idx >= values.size || rem > suffixMax[idx]) return false
+            if (idx >= values.size) return false
+            if (exactOnly && rem > suffixMax[idx]) return false
+            if (!exactOnly && currentSum + suffixMax[idx] <= bestSum) return false
+
             val stateKey = (idx.toLong() shl 48) xor rem
             if (stateKey in deadStates) return false
 
@@ -76,23 +100,39 @@ object ChangeCalculator {
             val maxTake = minOf(counts[idx].toLong(), rem / v).toInt()
             for (take in maxTake downTo 0) {
                 chosen[idx] = take
-                if (dfs(idx + 1, rem - take * v)) {
+                if (dfs(idx + 1, rem - take * v, currentSum + take * v)) {
                     return true
                 }
             }
             chosen[idx] = 0
-            deadStates.add(stateKey)
+            if (exactOnly || currentSum + suffixMax[idx] <= bestSum) {
+                deadStates.add(stateKey)
+            }
             return false
         }
 
-        return if (dfs(0, targetCents)) {
-            val result = linkedMapOf<Long, Int>()
-            for (i in available.indices) {
-                if (chosen[i] > 0) result[values[i]] = chosen[i]
+        val exactFound = dfs(0, targetCents, 0L)
+        return when {
+            exactFound -> {
+                val result = linkedMapOf<Long, Int>()
+                for (i in available.indices) {
+                    if (chosen[i] > 0) result[values[i]] = chosen[i]
+                }
+                ChangePlan(possible = true, notesToDispense = result, totalCents = targetCents)
             }
-            ChangePlan(possible = true, notesToDispense = result, totalCents = targetCents)
-        } else {
-            ChangePlan(false, emptyMap(), 0L, "Cannot form exact change from available notes")
+            !exactOnly && bestSum > 0L -> {
+                val result = linkedMapOf<Long, Int>()
+                for (i in available.indices) {
+                    if (bestChosen[i] > 0) result[values[i]] = bestChosen[i]
+                }
+                ChangePlan(
+                    possible = false,
+                    notesToDispense = result,
+                    totalCents = bestSum,
+                    reason = "Partial payout possible ($bestSum of $targetCents cents)"
+                )
+            }
+            else -> ChangePlan(false, emptyMap(), 0L, "Cannot form exact change from available notes")
         }
     }
 

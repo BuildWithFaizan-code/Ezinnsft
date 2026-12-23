@@ -116,6 +116,25 @@ int32_t CardCrypto::javaStringHashCode(const std::string& s) {
     return static_cast<int32_t>(h);
 }
 
+std::array<uint8_t, 16> CardCrypto::formatBlock4Key16(const std::string& secretKey) {
+    std::array<uint8_t, 16> buffer{};
+    std::memcpy(buffer.data(), secretKey.c_str(), std::min<size_t>(secretKey.size(), 16));
+    return buffer;
+}
+
+std::string CardCrypto::parseBlock4Key16(const uint8_t* block16) {
+    if (!block16) return "";
+    size_t len = 0;
+    while (len < 16 && block16[len] != 0 && block16[len] != 0xFF) {
+        if (block16[len] < 0x20 || block16[len] > 0x7E) return "";
+        ++len;
+    }
+    while (len > 0 && block16[len - 1] == ' ') {
+        --len;
+    }
+    return std::string(reinterpret_cast<const char*>(block16), len);
+}
+
 std::array<uint8_t, 48> CardCrypto::encodeRoomKey48(
     const std::string& bookingId,
     const std::string& roomNumber,
@@ -146,9 +165,52 @@ std::array<uint8_t, 48> CardCrypto::encodeRoomKey48(
     return out;
 }
 
+std::array<uint8_t, 48> CardCrypto::encodeRoomKey48V2(
+    const std::string& cardKey,
+    const std::string& bookingId,
+    const std::string& roomNumber,
+    int32_t keySeq,
+    int64_t validUntilSec,
+    bool active
+) {
+    std::array<uint8_t, 48> out{};
+    // Block 4 (bytes 0..15): 16-byte unique room key string
+    auto block4 = formatBlock4Key16(cardKey);
+    std::memcpy(out.data(), block4.data(), 16);
+
+    // Block 5 (bytes 16..31): "EZ" + version 2 + active + roomNumber[8] + bookingHash[4]
+    writeBe16(out.data() + 16, 0x455A); // "EZ"
+    out[18] = 2;
+    out[19] = active ? 1 : 0;
+    size_t rLen = std::min<size_t>(roomNumber.size(), 8);
+    std::memcpy(out.data() + 20, roomNumber.data(), rLen);
+    writeBe32(out.data() + 28, static_cast<uint32_t>(javaStringHashCode(bookingId)));
+
+    // Block 6 (bytes 32..47): keySeq[2] + validUntilSec[6] + HMAC-SHA256[8]
+    writeBe16(out.data() + 32, static_cast<uint16_t>(keySeq & 0xFFFF));
+    uint64_t uSec = static_cast<uint64_t>(validUntilSec);
+    out[34] = static_cast<uint8_t>((uSec >> 40) & 0xFF);
+    out[35] = static_cast<uint8_t>((uSec >> 32) & 0xFF);
+    out[36] = static_cast<uint8_t>((uSec >> 24) & 0xFF);
+    out[37] = static_cast<uint8_t>((uSec >> 16) & 0xFF);
+    out[38] = static_cast<uint8_t>((uSec >> 8) & 0xFF);
+    out[39] = static_cast<uint8_t>(uSec & 0xFF);
+
+    auto mac = hmacSha256(
+        reinterpret_cast<const uint8_t*>(kHotelKey),
+        sizeof(kHotelKey) - 1,
+        out.data(),
+        40
+    );
+    std::memcpy(out.data() + 40, mac.data(), 8);
+    return out;
+}
+
 bool CardCrypto::verifyRoomKey48(const uint8_t* sector48) {
     if (!sector48) return false;
-    if (sector48[0] != 0x45 || sector48[1] != 0x5A || sector48[2] != 1) return false;
+    bool isV1 = (sector48[0] == 0x45 && sector48[1] == 0x5A && sector48[2] == 1);
+    bool isV2 = (sector48[16] == 0x45 && sector48[17] == 0x5A && sector48[18] == 2);
+    if (!isV1 && !isV2) return false;
     auto mac = hmacSha256(
         reinterpret_cast<const uint8_t*>(kHotelKey),
         sizeof(kHotelKey) - 1,

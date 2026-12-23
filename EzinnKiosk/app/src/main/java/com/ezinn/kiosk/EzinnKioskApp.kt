@@ -3,6 +3,7 @@ package com.ezinn.kiosk
 import android.app.Application
 import com.ezinn.kiosk.data.local.DatabaseSeeder
 import com.ezinn.kiosk.data.local.KioskDatabase
+import com.ezinn.kiosk.domain.payment.StripeCheckoutGateway
 import com.ezinn.kiosk.domain.pms.LocalCardAuthority
 import com.ezinn.kiosk.domain.pms.LocalTempPmsGateway
 import com.ezinn.kiosk.hardware.service.HardwareClient
@@ -24,6 +25,8 @@ class EzinnKioskApp : Application() {
         private set
     lateinit var hardwareClient: HardwareClient
         private set
+    lateinit var stripeGateway: StripeCheckoutGateway
+        private set
     lateinit var orchestrator: KioskOrchestrator
         private set
 
@@ -37,7 +40,8 @@ class EzinnKioskApp : Application() {
             pmsGateway = LocalTempPmsGateway(database)
             hardwareClient = HardwareClient(this)
             hardwareClient.bind()
-            orchestrator = KioskOrchestrator(database, pmsGateway, cardAuthority, hardwareClient)
+            stripeGateway = StripeCheckoutGateway(this)
+            orchestrator = KioskOrchestrator(database, pmsGateway, cardAuthority, hardwareClient, stripeGateway)
 
             appScope.launch {
                 DatabaseSeeder.seedIfEmpty(database, cardAuthority)
@@ -46,10 +50,11 @@ class EzinnKioskApp : Application() {
     }
 
     private fun getProcessNameCompat(): String {
-        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-            getProcessName()
-        } else {
-            packageName
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            return getProcessName()
         }
+        return runCatching {
+            java.io.File("/proc/self/cmdline").readText().trim('\u0000', ' ', '\n')
+        }.getOrDefault(packageName).ifBlank { packageName }
     }
 }

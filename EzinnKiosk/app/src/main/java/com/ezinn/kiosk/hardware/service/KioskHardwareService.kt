@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.RemoteCallbackList
+import com.ezinn.kiosk.domain.model.DeviceHealthState
 import com.ezinn.kiosk.domain.model.DeviceStatusSnapshot
 import com.ezinn.kiosk.domain.model.DeviceType
 import com.ezinn.kiosk.hardware.IHardwareEventListener
@@ -27,8 +28,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Isolated Android Foreground Service running in android:process=":hardware".
@@ -49,6 +52,22 @@ class KioskHardwareService : Service() {
     @Volatile
     private var simulationMode: Boolean = true // Auto-enabled until physical kiosk hardware is probed & connected
 
+    @Volatile
+    private var manualSimulationOverride: Boolean = false
+
+    private val activeTxOps = AtomicInteger(0)
+
+    private inline fun <T> withHardwareTx(block: () -> T): T {
+        activeTxOps.incrementAndGet()
+        return try {
+            block()
+        } finally {
+            activeTxOps.decrementAndGet()
+        }
+    }
+
+    private val probeMutex = Mutex()
+    private var itlConnectJob: Job? = null
     private var healthPollJob: Job? = null
     private var cashPollJob: Job? = null
     private var nfcWatchJob: Job? = null
@@ -56,12 +75,11 @@ class KioskHardwareService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForegroundNotification()
-        itlDriver = ItlRestCashDriver()
+        itlDriver = ItlRestCashDriver(context = applicationContext)
         k750Driver = K750DispenserDriver()
         t603Driver = T603NfcDriver(applicationContext)
         printerDriver = MasungPrinterDriver(applicationContext)
-        kr160Driver = Kr160ScannerDriver()
+        kr160Driver = Kr160ScannerDriver(applicationContext)
 
         // Probe real peripherals automatically on boot; fall back seamlessly to simulator if disconnected
         serviceScope.launch {
@@ -73,16 +91,39 @@ class KioskHardwareService : Service() {
                 simulationMode = true
                 emitLog("HAL", "No physical cabinet attached — Real-Time Hardware SIMULATOR mode active")
             }
+            notifyListeners { l -> l.onSimulationModeChanged(simulationMode) }
             broadcastSnapshots()
+
+            // Early on cold boot external storage (/sdcard/AndroidWTone) may mount 1-3s after service start;
+            // perform quick follow-up KR160 probes so the passport scanner comes online immediately.
+            for (attempt in 1..3) {
+                if (kr160Driver.snapshot().state == DeviceHealthState.READY) break
+                delay(1800L)
+                if (kr160Driver.probe()) {
+                    if (!manualSimulationOverride && simulationMode) {
+                        simulationMode = false
+                        notifyListeners { l -> l.onSimulationModeChanged(false) }
+                    }
+                    emitLog("KR160_BOOT", "KR160 Passport & ID Scanner connected on boot")
+                    broadcastSnapshots()
+                    break
+                }
+            }
         }
 
         startHealthWatchdog()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        runCatching { startForegroundNotification() }
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onDestroy() {
         healthPollJob?.cancel()
+        itlConnectJob?.cancel()
         cashPollJob?.cancel()
         nfcWatchJob?.cancel()
         idWatchJob?.cancel()
@@ -122,24 +163,108 @@ class KioskHardwareService : Service() {
     private fun startHealthWatchdog() {
         healthPollJob?.cancel()
         healthPollJob = serviceScope.launch {
+            var tick = 0
             while (isActive) {
                 delay(4000)
-                if (!simulationMode) {
-                    k750Driver.pollHealth()
-                    printerDriver.pollStatus()
+                tick++
+                if (activeTxOps.get() == 0) {
+                    if (!simulationMode) {
+                        k750Driver.pollHealth()
+                        printerDriver.pollStatus()
+                        val prevKrState = kr160Driver.snapshot().state
+                        kr160Driver.pollHealth()
+                        if (prevKrState != DeviceHealthState.READY && kr160Driver.snapshot().state == DeviceHealthState.READY) {
+                            emitLog("KR160_WATCHDOG", "KR160 scanner active & ready")
+                        }
+                        if (t603Driver.snapshot().state != DeviceHealthState.READY) {
+                            t603Driver.probeAndOpen()
+                        }
+                        // BUSY means a cash session owns SSP. Reopening from the watchdog can
+                        // reset the ITL REST connection while the validator is accepting notes.
+                        // Run ITL reconnect in a single-flight background job so it never blocks
+                        // the watchdog or piles up duplicate OpenConnection calls.
+                        val itlState = itlDriver.snapshot().state
+                        if (itlState != DeviceHealthState.READY &&
+                            itlState != DeviceHealthState.BUSY &&
+                            tick % 4 == 0 &&
+                            itlConnectJob?.isActive != true
+                        ) {
+                            launchSingleFlightItlConnect("ITL_WATCHDOG")
+                        }
+                    } else if (!manualSimulationOverride && tick % 2 == 0) {
+                        val anyReal = probeRealHardwareInternal()
+                        if (anyReal) {
+                            simulationMode = false
+                            emitLog("HAL", "Kiosk hardware enumerated after boot — switched to LIVE HARDWARE mode")
+                            notifyListeners { l -> l.onSimulationModeChanged(false) }
+                        }
+                    }
                 }
                 broadcastSnapshots()
             }
         }
     }
 
+    /**
+     * Strict sequential peripheral bring-up pipeline with USB bus settling delays.
+     * Prevents concurrent USB interface claims on Bus 002 (NFC, KR160, FTDI/ITL)
+     * and guarantees only one probe sequence runs at a time.
+     */
     private suspend fun probeRealHardwareInternal(): Boolean {
-        val itlOk = itlDriver.probeAndConnect()
-        val k750Ok = k750Driver.probeAndOpen()
-        val t603Ok = t603Driver.probeAndOpen()
-        val prnOk = printerDriver.probeAndOpen()
-        val krOk = kr160Driver.probe()
-        return itlOk || k750Ok || t603Ok || prnOk || krOk
+        if (!probeMutex.tryLock()) {
+            // Another probe sequence is already in progress; do not stack duplicate probes.
+            return !simulationMode
+        }
+        return try {
+            var anyReal = false
+
+            // 1. K750 Card Dispenser (motherboard RS232 /dev/ttyS* only, never /dev/ttyUSB*)
+            if (runCatching { k750Driver.probeAndOpen() }.getOrDefault(false)) anyReal = true
+            broadcastSnapshots()
+            delay(100L)
+
+            // 2. Masung Thermal Printer (dedicated USB3 xHCI bus7)
+            if (runCatching { printerDriver.probeAndOpen() }.getOrDefault(false)) anyReal = true
+            broadcastSnapshots()
+            delay(100L)
+
+            // 3. CRT-285 NFC Reader (Bus 002)
+            if (runCatching { t603Driver.probeAndOpen() }.getOrDefault(false)) anyReal = true
+            broadcastSnapshots()
+            delay(150L)
+
+            // 4. KR160 Passport & ID Scanner (Bus 002; ensures /dev/bus/usb permissions first)
+            if (runCatching { kr160Driver.probe() }.getOrDefault(false)) anyReal = true
+            broadcastSnapshots()
+            delay(300L)
+
+            // 5. ITL Spectral Payout (Bus 002 FTDI via ITL REST API) — ALWAYS LAST and single-flight
+            if (anyReal) {
+                launchSingleFlightItlConnect("ITL_SEQ")
+                true
+            } else {
+                val itlOk = runCatching { itlDriver.probeAndConnect() }.getOrDefault(false)
+                broadcastSnapshots()
+                itlOk
+            }
+        } finally {
+            probeMutex.unlock()
+        }
+    }
+
+    private fun launchSingleFlightItlConnect(logTag: String) {
+        if (itlConnectJob?.isActive == true) return
+        itlConnectJob = serviceScope.launch {
+            val ok = runCatching { itlDriver.probeAndConnect() }.getOrDefault(false)
+            if (ok) {
+                if (!manualSimulationOverride && simulationMode) {
+                    simulationMode = false
+                    notifyListeners { l -> l.onSimulationModeChanged(false) }
+                }
+                emitLog(logTag, "ITL Spectral Payout connected (${itlDriver.snapshot().detail})")
+            }
+            broadcastSnapshots()
+        }
     }
 
     private fun currentSnapshots(): List<DeviceStatusSnapshot> {
@@ -199,7 +324,9 @@ class KioskHardwareService : Service() {
         }
 
         override fun setSimulationMode(enabled: Boolean) {
+            manualSimulationOverride = enabled
             simulationMode = enabled
+            notifyListeners { l -> l.onSimulationModeChanged(enabled) }
             emitLog("HAL", if (enabled) "Switched to Hardware SIMULATOR mode" else "Switched to LIVE HARDWARE mode")
             if (!enabled) {
                 serviceScope.launch {
@@ -215,7 +342,15 @@ class KioskHardwareService : Service() {
 
         override fun probeAllDevices() {
             serviceScope.launch {
-                if (!simulationMode) probeRealHardwareInternal()
+                // A manual USB re-probe must work while startup is still in simulator mode too.
+                // Otherwise a scanner that appears after boot (or after its USB permission is
+                // granted) cannot promote the HAL to live mode until some unrelated retry.
+                val anyRealConnected = probeRealHardwareInternal()
+                if (anyRealConnected && !manualSimulationOverride && simulationMode) {
+                    simulationMode = false
+                    emitLog("HAL", "Physical kiosk hardware detected during re-probe — LIVE HARDWARE mode active")
+                    notifyListeners { l -> l.onSimulationModeChanged(false) }
+                }
                 broadcastSnapshots()
             }
         }
@@ -279,9 +414,33 @@ class KioskHardwareService : Service() {
                 emitLog("ITL_SIM", "Dispensed $dispensed $currencyCode (target=$targetCents)")
                 dispensed
             } else {
-                val ok = runBlocking { itlDriver.dispenseAmount(currencyCode, targetCents) }
-                emitLog("ITL_REAL", "DispenseValue($targetCents $currencyCode) -> $ok")
-                if (ok) targetCents else 0L
+                withHardwareTx {
+                    val dispensed = runBlocking { itlDriver.dispenseCashCents(currencyCode, targetCents) }
+                    val err = itlDriver.lastPayoutError()?.let { " err=$it" }.orEmpty()
+                    emitLog("ITL_REAL", "DispenseValue($targetCents $currencyCode) -> $dispensed c$err")
+                    broadcastSnapshots()
+                    dispensed
+                }
+            }
+        }
+
+        override fun getCashRecyclerLevelsJson(): String {
+            return try {
+                val obj = JSONObject()
+                if (!simulationMode) {
+                    val levels = runBlocking { itlDriver.getAllLevels() }
+                    levels.forEach { (k, v) -> obj.put(k, v) }
+                }
+                obj.toString()
+            } catch (_: Throwable) {
+                "{}"
+            }
+        }
+
+        override fun setCashDispenseEnabled(enabled: Boolean) {
+            serviceScope.launch {
+                itlDriver.setPayoutEnabled(enabled)
+                emitLog("ITL", "Cash dispense payout ${if (enabled) "ENABLED" else "DISABLED"}")
             }
         }
 
@@ -291,9 +450,11 @@ class KioskHardwareService : Service() {
                 emitLog("K750_SIM", "Encode+Verify+Dispense Room $roomNumber -> UID=$uid")
                 uid
             } else {
-                val out = runBlocking { k750Driver.dispenseAndEncodeCard(sector48Payload) }
-                emitLog("K750_REAL", "Dispense Room $roomNumber -> success=${out.success} uid=${out.cardUid} err=${out.error}")
-                if (out.success) out.cardUid else ""
+                withHardwareTx {
+                    val out = runBlocking { k750Driver.dispenseAndEncodeCard(sector48Payload) }
+                    emitLog("K750_REAL", "Dispense Room $roomNumber -> success=${out.success} uid=${out.cardUid} err=${out.error}")
+                    if (out.success) out.cardUid else ""
+                }
             }
         }
 
@@ -303,9 +464,11 @@ class KioskHardwareService : Service() {
                 emitLog("K750_SIM", "Capture & Revoke UID=$expectedUid -> $ok")
                 ok
             } else {
-                val ok = runBlocking { k750Driver.intakeWipeAndCapture(expectedUid, revokedSector48) }
-                emitLog("K750_REAL", "Capture & Revoke UID=$expectedUid -> $ok")
-                ok
+                withHardwareTx {
+                    val ok = runBlocking { k750Driver.intakeWipeAndCapture(expectedUid, revokedSector48) }
+                    emitLog("K750_REAL", "Capture & Revoke UID=$expectedUid -> $ok")
+                    ok
+                }
             }
         }
 
@@ -349,9 +512,11 @@ class KioskHardwareService : Service() {
                 emitLog("PRINTER_SIM", "Print '$title' -> $ok")
                 ok
             } else {
-                val ok = runBlocking { printerDriver.printReceipt(title, bodyText, qrPayload) }
-                emitLog("PRINTER_REAL", "Print '$title' -> $ok")
-                ok
+                withHardwareTx {
+                    val ok = runBlocking { printerDriver.printReceipt(title, bodyText, qrPayload) }
+                    emitLog("PRINTER_REAL", "Print '$title' -> $ok")
+                    ok
+                }
             }
         }
 
@@ -360,12 +525,14 @@ class KioskHardwareService : Service() {
             if (!simulationMode) {
                 idWatchJob = serviceScope.launch {
                     while (isActive) {
-                        val mrz = kr160Driver.captureRawMrz()
-                        if (!mrz.isNullOrBlank()) {
-                            notifyListeners { l -> l.onIdScanned(mrz) }
+                        val cap = kr160Driver.captureDocument(forceCapture = false)
+                        if (cap != null && (cap.payload.isNotBlank() || !cap.imagePath.isNullOrBlank())) {
+                            emitLog("KR160_REAL", "Auto-captured ID image=${cap.imagePath}")
+                            notifyListeners { l -> l.onIdDocumentCaptured(cap.payload, cap.imagePath.orEmpty()) }
+                            broadcastSnapshots()
                             break
                         }
-                        delay(400)
+                        delay(500)
                     }
                 }
             }
@@ -374,6 +541,24 @@ class KioskHardwareService : Service() {
 
         override fun stopIdScan() {
             idWatchJob?.cancel()
+        }
+
+        override fun triggerIdScanNow() {
+            if (simulationMode) {
+                emitLog("KR160_SIM", "Manual scan trigger (use Simulator buttons below)")
+                return
+            }
+            serviceScope.launch {
+                val cap = kr160Driver.captureDocument(forceCapture = true)
+                if (cap != null && (cap.payload.isNotBlank() || !cap.imagePath.isNullOrBlank())) {
+                    idWatchJob?.cancel()
+                    emitLog("KR160_REAL", "Manual-captured ID image=${cap.imagePath}")
+                    notifyListeners { l -> l.onIdDocumentCaptured(cap.payload, cap.imagePath.orEmpty()) }
+                } else {
+                    emitLog("KR160_REAL", "No ID detected/captured on glass")
+                }
+                broadcastSnapshots()
+            }
         }
 
         override fun simTriggerIdScan(mrzPayload: String) {

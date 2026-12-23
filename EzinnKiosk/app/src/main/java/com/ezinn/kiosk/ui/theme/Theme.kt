@@ -2,7 +2,7 @@ package com.ezinn.kiosk.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -11,43 +11,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object EzinnColors {
-    val BgObsidian = Color(0xFF070B12)
-    val SurfaceDark = Color(0xFF0E1523)
-    val SurfaceElevated = Color(0xFF152033)
-    val SurfaceHighlight = Color(0xFF1C2B44)
-    val BorderSubtle = Color(0xFF243451)
-    val BorderBright = Color(0xFF344C75)
+    val BgObsidian = Color(0xFFF5F7F4)
+    val SurfaceDark = Color(0xFFFFFFFF)
+    val SurfaceElevated = Color(0xFFFFFFFF)
+    val SurfaceHighlight = Color(0xFFEAF3EE)
+    val BorderSubtle = Color(0xFFE1E9E3)
+    val BorderBright = Color(0xFFBDCEC2)
 
-    val TextPrimary = Color(0xFFF8FAFC)
-    val TextSecondary = Color(0xFF94A3B8)
-    val TextMuted = Color(0xFF64748B)
+    val TextPrimary = Color(0xFF192B23)
+    val TextSecondary = Color(0xFF53655B)
+    val TextMuted = Color(0xFF74837A)
 
-    // Brand signature cyan matching EZinn cabinet LED perimeter + hospitality gold & status tones
-    val CyanGlow = Color(0xFF00E5C3)
-    val CyanDeep = Color(0xFF00A896)
-    val SkyAccent = Color(0xFF38BDF8)
-    val AmberGold = Color(0xFFFBBF24)
-    val EmeraldOk = Color(0xFF10B981)
-    val CoralError = Color(0xFFFB7185)
-    val ErrorBg = Color(0xFF2B121B)
-    val WarnBg = Color(0xFF291F0C)
-    val SuccessBg = Color(0xFF0D2820)
+    // Calm botanical green with soft blue, amber and coral status accents.
+    val CyanGlow = Color(0xFF16745D)
+    val CyanDeep = Color(0xFF0D5A49)
+    val SkyAccent = Color(0xFF416F9B)
+    val AmberGold = Color(0xFF9B6415)
+    val EmeraldOk = Color(0xFF287653)
+    val CoralError = Color(0xFFB53C4B)
+    val ErrorBg = Color(0xFFFCEDEF)
+    val WarnBg = Color(0xFFFFF4DB)
+    val SuccessBg = Color(0xFFEAF4EC)
 }
 
-private val EzinnDarkColorScheme = darkColorScheme(
+private val EzinnLightColorScheme = lightColorScheme(
     primary = EzinnColors.CyanGlow,
-    onPrimary = Color(0xFF031A16),
+    onPrimary = Color.White,
     secondary = EzinnColors.SkyAccent,
-    onSecondary = Color(0xFF041827),
+    onSecondary = Color.White,
     tertiary = EzinnColors.AmberGold,
     background = EzinnColors.BgObsidian,
     onBackground = EzinnColors.TextPrimary,
-    surface = EzinnColors.SurfaceDark,
+    surface = EzinnColors.SurfaceElevated,
     onSurface = EzinnColors.TextPrimary,
     surfaceVariant = EzinnColors.SurfaceElevated,
     onSurfaceVariant = EzinnColors.TextSecondary,
     error = EzinnColors.CoralError,
-    outline = EzinnColors.BorderSubtle
+    onError = Color.White,
+    outline = EzinnColors.BorderBright
 )
 
 private val EzinnTypography = Typography(
@@ -64,7 +65,7 @@ private val EzinnTypography = Typography(
 @Composable
 fun EzinnKioskTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = EzinnDarkColorScheme,
+        colorScheme = EzinnLightColorScheme,
         typography = EzinnTypography,
         content = content
     )

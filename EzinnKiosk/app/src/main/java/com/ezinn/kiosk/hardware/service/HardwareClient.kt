@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,6 +44,11 @@ data class HalLogLine(
     val timestamp: String,
     val tag: String,
     val message: String
+)
+
+data class IdScanHwEvent(
+    val rawPayload: String,
+    val imagePath: String? = null
 )
 
 /**
@@ -76,8 +82,8 @@ class HardwareClient(private val context: Context) {
     private val _cardTapEvents = MutableSharedFlow<CardTapHwEvent>(extraBufferCapacity = 16)
     val cardTapEvents: SharedFlow<CardTapHwEvent> = _cardTapEvents.asSharedFlow()
 
-    private val _idScanEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val idScanEvents: SharedFlow<String> = _idScanEvents.asSharedFlow()
+    private val _idScanEvents = MutableSharedFlow<IdScanHwEvent>(extraBufferCapacity = 8)
+    val idScanEvents: SharedFlow<IdScanHwEvent> = _idScanEvents.asSharedFlow()
 
     private val _logs = MutableStateFlow<List<HalLogLine>>(emptyList())
     val logs: StateFlow<List<HalLogLine>> = _logs.asStateFlow()
@@ -106,7 +112,15 @@ class HardwareClient(private val context: Context) {
         }
 
         override fun onIdScanned(rawMrz: String) {
-            _idScanEvents.tryEmit(rawMrz)
+            _idScanEvents.tryEmit(IdScanHwEvent(rawMrz, null))
+        }
+
+        override fun onIdDocumentCaptured(rawPayload: String, imagePath: String) {
+            _idScanEvents.tryEmit(IdScanHwEvent(rawPayload, imagePath.ifBlank { null }))
+        }
+
+        override fun onSimulationModeChanged(enabled: Boolean) {
+            _isSimulationMode.value = enabled
         }
     }
 
@@ -138,11 +152,6 @@ class HardwareClient(private val context: Context) {
 
     fun bind() {
         val intent = Intent(context, KioskHardwareService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(intent)
-        } else {
-            context.startService(intent)
-        }
         context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
     }
 
@@ -164,6 +173,22 @@ class HardwareClient(private val context: Context) {
 
     fun dispenseCash(currencyCode: String, targetCents: Long): Long =
         runCatching { service?.dispenseCash(currencyCode, targetCents) ?: 0L }.getOrDefault(0L)
+
+    fun getCashRecyclerLevels(): Map<String, Int> = runCatching {
+        val raw = service?.cashRecyclerLevelsJson ?: return emptyMap()
+        val obj = JSONObject(raw)
+        val out = linkedMapOf<String, Int>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            out[k] = obj.optInt(k, 0)
+        }
+        out
+    }.getOrDefault(emptyMap())
+
+    fun setCashDispenseEnabled(enabled: Boolean) {
+        runCatching { service?.setCashDispenseEnabled(enabled) }
+    }
 
     fun dispenseAndEncodeKey(bookingId: String, roomNumber: String, sector48: ByteArray): String =
         runCatching { service?.dispenseAndEncodeKey(bookingId, roomNumber, sector48) ?: "" }.getOrDefault("")
@@ -191,6 +216,10 @@ class HardwareClient(private val context: Context) {
 
     fun stopIdScan() {
         runCatching { service?.stopIdScan() }
+    }
+
+    fun triggerIdScanNow() {
+        runCatching { service?.triggerIdScanNow() }
     }
 
     // Simulator triggers

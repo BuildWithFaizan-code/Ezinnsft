@@ -24,19 +24,25 @@ object ReceiptBuilder {
         escrowVoucherCode: String? = null
     ): ReceiptPayload {
         val cur = stay.currency
+        val keyCode = stay.roomAccessKey.ifBlank { stay.confirmationCode }
         val lines = mutableListOf<Pair<String, String>>(
-            "Confirmation" to stay.confirmationCode,
-            "Guest" to stay.guest.fullName,
+            "KEY CODE" to keyCode,
             "Room" to "${stay.roomNumber} (${stay.roomTypeName})",
-            "Room Rate/Night" to cur.formatCents(stay.nightlyRateCents),
-            "Nights" to "${stay.nights}",
-            "Check-out" to dtFmt.format(Date(stay.checkOutEpochMs)),
-            "Total Charges" to cur.formatCents(stay.totalChargesCents),
-            "Total Paid" to cur.formatCents(stay.totalPaidCents)
+            "Guest" to stay.guest.fullName,
+            "Document #" to "${stay.guest.documentType.name.take(4)} ${stay.guest.documentNumber}"
+        )
+        lines.addAll(
+            listOf(
+                "Room Rate/Night" to cur.formatCents(stay.nightlyRateCents),
+                "Nights" to "${stay.nights}",
+                "Check-out" to dtFmt.format(Date(stay.checkOutEpochMs)),
+                "Total Charges" to cur.formatCents(stay.totalChargesCents),
+                "Total Paid" to cur.formatCents(stay.totalPaidCents)
+            )
         )
         if (stay.depositCollected) {
-            val depLabel = if (stay.depositRefunded) "Refunded" else "Held (Refundable)"
-            lines.add("Security Deposit" to "${cur.formatCents(stay.depositRequiredCents)} ($depLabel)")
+            val depLabel = if (stay.depositRefunded) "Refunded" else "Held"
+            lines.add("Cash Deposit" to "${cur.formatCents(stay.depositRequiredCents)} ($depLabel)")
         }
         if (paidNowCents > 0L) {
             lines.add("Cash Tendered" to cur.formatCents(paidNowCents))
@@ -56,14 +62,14 @@ object ReceiptBuilder {
             "KW:RM-${stay.roomNumber}"
         ) + if (!escrowVoucherCode.isNullOrBlank()) listOf("KW:ESCROW-$escrowVoucherCode") else emptyList()
 
-        val qrPayload = "EZINN|${stay.confirmationCode}|$txId|${stay.roomNumber}|${cur.code}"
+        val qrPayload = "EZINN|$keyCode|$txId|${stay.roomNumber}|${cur.code}"
         return ReceiptPayload(
             jobId = "RCP-${UUID.randomUUID().toString().take(8).uppercase()}",
             txId = txId,
             receiptType = receiptType,
             hotelName = "EZINN GRAND CONCIERGE",
             kioskId = kioskId,
-            bookingCode = stay.confirmationCode,
+            bookingCode = keyCode,
             guestName = stay.guest.fullName,
             roomNumber = stay.roomNumber,
             currency = cur,
@@ -74,6 +80,19 @@ object ReceiptBuilder {
             safetyKeywords = safetyKeywords,
             qrPayload = qrPayload
         )
+    }
+
+    fun format80mmHeader(p: ReceiptPayload, subtitle: String): String {
+        val keyCode = p.bookingCode.trim()
+        return buildString {
+            appendLine(p.hotelName)
+            appendLine(subtitle)
+            if (keyCode.isNotBlank()) {
+                appendLine("================")
+                appendLine("KEY CODE: $keyCode")
+                append("================")
+            }
+        }.trimEnd()
     }
 
     fun format80mmBody(p: ReceiptPayload): String {

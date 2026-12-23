@@ -36,10 +36,11 @@ public:
     static uint8_t computeXor(const uint8_t* data, size_t len);
     static void encodeAddress(uint8_t addr, uint8_t& outHi, uint8_t& outLo);
 
-    // Pure packet builders (unit-testable without physical serial hardware).
+    // Pure packet & sensor helpers (unit-testable without physical serial hardware).
     static std::vector<uint8_t> buildCommandFrame(uint8_t addr, const uint8_t* payload, size_t payloadLen);
     static std::vector<uint8_t> buildEnqFrame(uint8_t addr);
     static bool parseResponseFrame(const uint8_t* raw, size_t rawLen, uint8_t expectedAddr, std::vector<uint8_t>& outPayload);
+    static void decodeSensorBytes(const uint8_t s[4], K750SensorStatus& outStatus);
 
     // Hardware operations over SerialPort
     explicit K750Protocol(SerialPort& port, uint8_t addr = 0) : port_(port), addr_(addr) {}
@@ -47,7 +48,7 @@ public:
     uint8_t address() const { return addr_; }
 
     int autoDetectAddress(uint8_t& outFoundAddr);
-    int sendSimpleCommand(const uint8_t* payload, size_t len);
+    int sendSimpleCommand(const uint8_t* payload, size_t len, int timeoutMs = 2000);
     K750SensorStatus querySensors();
 
     // Physical card transport commands
@@ -57,6 +58,7 @@ public:
     int ejectCardOut();            // "FC0" (0x46, 0x43, 0x30)
     int enableFrontIntake();       // "FC8" (0x46, 0x43, 0x38)
     int captureToRecycleBox();     // "DB"  (0x44, 0x42)
+    int captureCard();             // "CP"  (0x43, 0x50)
 
     // Built-in S50 Mifare RF commands
     int s50DetectCard();

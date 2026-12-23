@@ -1,0 +1,23 @@
+3.1.0 - Initial .NET8 release
+3.2.0 - Updated REST to 1.4.1 (.Net8 & Android), Updated CSharp.Net4.8 to 1.6.9
+3.2.1 - SDK documentation added
+3.2.2 - REST_API updated to 1.4.4, ITLDeviceTestApp updated to 1.7.0 pre-release
+	Improve logging
+	Import latest ITLCashDevice.dll and ITLComms.dll (V1.1.2)
+	Auto disconnect to device after resetting
+	Fix Smart Empty and Float bugs if response is not OK
+3.2.3 - REST_API_Android updated to 1.4.2, Removed C# .NET8 / .NET4.8
+	Based on REST_API 1.4.4
+3.2.4 - Updated to Android-REST-API-V1.5.1.apk based on below.
+	Updated to CashDevice-RestAPI-V1.5.1
+		- .NET4.8 and .NET8 supported
+		- Added Multi Escrow
+		- Added Smart Currency
+		- Note Cashbox Levels functions added
+		- serverconfig.json added allowing configuration of
+			- Server Port
+			- Allowed CORS Origins
+			- Auto cashbox level clearing
+		- Auto rotation of log files
+		- /SendCustomCommand now supports raw SSP responses
+	

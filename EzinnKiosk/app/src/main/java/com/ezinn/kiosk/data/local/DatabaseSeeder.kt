@@ -45,7 +45,16 @@ object DatabaseSeeder {
             )
         }
 
-        if (pms.getRoomTypes().isNotEmpty()) return
+        if (pms.getRoomTypes().isNotEmpty()) {
+            val demoRooms = listOf(
+                RoomEntity("5004", "STD_QUEEN", 5, "Wing A • $100 Cash Demo", 10000L, 10000L, "AVAILABLE", null, null, "EZN-R5004-H6T3"),
+                RoomEntity("5005", "STD_QUEEN", 5, "Wing A • $200 Cash Demo", 20000L, 20000L, "AVAILABLE", null, null, "EZN-R5005-J9M2")
+            ).filter { pms.getRoom(it.roomNumber) == null }
+            if (demoRooms.isNotEmpty()) {
+                pms.upsertRooms(demoRooms)
+            }
+            return
+        }
 
         pms.upsertRoomTypes(
             listOf(
@@ -106,20 +115,18 @@ object DatabaseSeeder {
 
         pms.upsertRooms(
             listOf(
-                RoomEntity("101", "STD_QUEEN", 1, "Courtyard Wing", 11000L, 10000L, "AVAILABLE", null, null),
-                RoomEntity("102", "STD_QUEEN", 1, "Quiet Garden Corner", 11800L, 10800L, "AVAILABLE", null, null),
-                RoomEntity("103", "STD_QUEEN", 1, "Courtyard Wing", 11000L, 10000L, "OCCUPIED", null, null),
-                RoomEntity("104", "STD_QUEEN", 1, "Atrium Side", 11000L, 10000L, "DIRTY", null, null),
+                // 5 Demo Rooms with Fixed Permanent Room Special Keys
+                RoomEntity("101", "STD_QUEEN", 1, "Wing A • Demo Room 1", 11000L, 10000L, "AVAILABLE", null, null, "EZN-R101-A9X4"),
+                RoomEntity("102", "STD_QUEEN", 1, "Wing A • Demo Room 2", 11800L, 10800L, "AVAILABLE", null, null, "EZN-R102-B7M2"),
+                RoomEntity("201", "DLX_KING", 2, "Wing B • Demo Room 3", 15000L, 14000L, "AVAILABLE", null, null, "EZN-R201-C5P8"),
+                RoomEntity("202", "DLX_KING", 2, "Wing B • Demo Room 4", 16500L, 15500L, "AVAILABLE", null, null, "EZN-R202-D3K6"),
+                RoomEntity("301", "FAM_DBL", 3, "Wing C • Demo Room 5", 18000L, 16500L, "AVAILABLE", null, null, "EZN-R301-E8W1"),
+                RoomEntity("5004", "STD_QUEEN", 5, "Wing A • $100 Cash Demo", 10000L, 10000L, "AVAILABLE", null, null, "EZN-R5004-H6T3"),
+                RoomEntity("5005", "STD_QUEEN", 5, "Wing A • $200 Cash Demo", 20000L, 20000L, "AVAILABLE", null, null, "EZN-R5005-J9M2"),
 
-                RoomEntity("201", "DLX_KING", 2, "City Boulevard View", 15000L, 14000L, "AVAILABLE", null, null),
-                RoomEntity("202", "DLX_KING", 2, "Corner Skyline Suite", 16500L, 15500L, "AVAILABLE", null, null),
-                RoomEntity("203", "DLX_KING", 2, "City Boulevard View", 15000L, 14000L, "OCCUPIED", null, null),
-
-                RoomEntity("301", "FAM_DBL", 3, "Family Lounge Wing", 18000L, 16500L, "AVAILABLE", null, null),
-                RoomEntity("302", "FAM_DBL", 3, "Corner Dual-View", 19500L, 18000L, "AVAILABLE", null, null),
-
-                RoomEntity("401", "EXEC_SUITE", 4, "Panoramic Corner", 24000L, 22000L, "AVAILABLE", null, null),
-                RoomEntity("402", "EXEC_SUITE", 4, "Presidential Top Corner", 26500L, 24500L, "AVAILABLE", null, null)
+                // Legacy pre-seeded occupied stays for quick Extend / Checkout lookup (EZ103 / EZ203)
+                RoomEntity("103", "STD_QUEEN", 1, "Courtyard Wing", 11000L, 10000L, "OCCUPIED", null, null, "EZN-R103-F2Q7"),
+                RoomEntity("203", "DLX_KING", 2, "City Boulevard View", 15000L, 14000L, "OCCUPIED", null, null, "EZN-R203-G4N9")
             )
         )
 

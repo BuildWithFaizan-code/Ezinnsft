@@ -1,6 +1,8 @@
 package com.ezinn.kiosk.ui.screens
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.DoorFront
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Remove
@@ -40,6 +43,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,7 +64,8 @@ import com.ezinn.kiosk.domain.model.KioskCurrency
 import com.ezinn.kiosk.domain.model.RoomStatus
 import com.ezinn.kiosk.orchestrator.KioskOrchestrator
 import com.ezinn.kiosk.orchestrator.KioskUiState
-import com.ezinn.kiosk.ui.components.CashPaymentPanel
+import com.ezinn.kiosk.ui.components.GuestCameraCaptureCard
+import com.ezinn.kiosk.ui.components.KioskPaymentPanel
 import com.ezinn.kiosk.ui.components.PulsingHardwareBeacon
 import com.ezinn.kiosk.ui.components.ReceiptCardWidget
 import com.ezinn.kiosk.ui.components.SampleMrzPresets
@@ -155,7 +162,7 @@ fun CheckInRoomTypeScreen(
         // Nights Selector & Continue
         if (selected != null) {
             val roomTotal = selected.rateFor(cur) * uiState.checkInNights
-            val deposit = if (uiState.enableSecurityDeposit) selected.depositFor(cur) else 0L
+            val deposit = if (uiState.enableSecurityDeposit) KioskOrchestrator.computeSecurityDepositCents(roomTotal, cur) else 0L
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -180,9 +187,9 @@ fun CheckInRoomTypeScreen(
                     }
 
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("Estimated Total: ${cur.formatCents(roomTotal + deposit)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = EzinnColors.TextPrimary)
+                        Text("Estimated Total: ${cur.formatCents(roomTotal)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = EzinnColors.TextPrimary)
                         if (deposit > 0L) {
-                            Text("Includes ${cur.formatCents(deposit)} refundable deposit", color = EzinnColors.AmberGold, fontSize = 12.sp)
+                            Text("Includes refundable cash deposit (${cur.formatCents(deposit)})", color = EzinnColors.AmberGold, fontSize = 12.sp)
                         }
                     }
                 }
@@ -220,10 +227,21 @@ fun CheckInScanIdScreen(
     ) {
         PulsingHardwareBeacon(
             icon = Icons.Default.Badge,
-            title = "Place Passport or Driving License on Scanner",
-            subtitle = "Insert photo page face-down on the KR160 illuminated glass deck on the top-left.",
+            title = "Place Any Passport, ID Card or Driving License on Scanner",
+            subtitle = "Place your document face-down on the KR160 glass. Auto-detection runs continuously, or tap Scan Now below.",
             accentColor = EzinnColors.CyanGlow
         )
+
+        Button(
+            onClick = { orchestrator.triggerManualHardwareIdScan() },
+            modifier = Modifier.fillMaxWidth().height(60.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = EzinnColors.CyanGlow, contentColor = Color(0xFF041A16))
+        ) {
+            Icon(Icons.Default.DocumentScanner, contentDescription = null)
+            Spacer(Modifier.width(10.dp))
+            Text("Scan Document on KR160 Hardware Now", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
 
         if (!uiState.idErrorMessage.isNullOrBlank()) {
             Surface(
@@ -351,6 +369,8 @@ fun CheckInEnterDetailsScreen(
     var phone by remember(uiState.guestPhone) { mutableStateOf(uiState.guestPhone) }
     var email by remember(uiState.guestEmail) { mutableStateOf(uiState.guestEmail) }
     var confirmedAccurate by remember(scan) { mutableStateOf(true) }
+    var hasCameraHardware by remember { mutableStateOf(false) }
+    val isSimulationMode by orchestrator.hardware.isSimulationMode.collectAsState()
 
     val docLabel = when (scan?.documentType) {
         IdDocumentType.DRIVING_LICENSE -> "DRIVING LICENSE"
@@ -403,6 +423,101 @@ fun CheckInEnterDetailsScreen(
                     Text(docLabel, color = EzinnColors.CyanGlow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+
+        // Side-by-Side Verification Row: Scanned Passport / ID Image (Left) + Live Guest Camera / Photo (Right)
+        val docBitmap = remember(scan?.scannedImagePath) {
+            scan?.scannedImagePath?.let { path ->
+                runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(20.dp),
+                color = EzinnColors.SurfaceElevated,
+                border = BorderStroke(1.dp, EzinnColors.CyanGlow.copy(alpha = 0.6f))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "SCANNED ${scan?.documentTitle?.ifBlank { docLabel } ?: docLabel}",
+                        color = EzinnColors.CyanGlow,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (docBitmap != null) {
+                        Image(
+                            bitmap = docBitmap,
+                            contentDescription = "Scanned Passport or ID Document",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(260.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black)
+                                .border(1.dp, EzinnColors.BorderBright, RoundedCornerShape(12.dp))
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(200.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(EzinnColors.SurfaceDark)
+                                .border(1.dp, EzinnColors.BorderSubtle, RoundedCornerShape(12.dp))
+                                .padding(14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Default.Badge, contentDescription = null, tint = EzinnColors.CyanGlow, modifier = Modifier.size(40.dp))
+                                Text(docLabel, color = EzinnColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(name.ifBlank { "Guest Identity" }, color = EzinnColors.CyanGlow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${docNumber.ifBlank { "-" }} • ${nationality.ifBlank { "-" }}", color = EzinnColors.TextSecondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                    }
+
+                    if (scan?.extractedFields?.isNotEmpty() == true) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "EXTRACTED HARDWARE DATA",
+                                color = EzinnColors.SkyAccent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            scan.extractedFields.entries.take(6).forEach { (k, v) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(k, color = EzinnColors.TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(0.45f))
+                                    Text(v, color = EzinnColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(0.55f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            GuestCameraCaptureCard(
+                modifier = Modifier.weight(1f),
+                capturedPhotoPath = uiState.guestPhotoPath,
+                isSimulationMode = isSimulationMode,
+                compact = true,
+                onPhotoCaptured = { path -> orchestrator.setGuestPhoto(path) },
+                onClearPhoto = { orchestrator.setGuestPhoto(null) },
+                onCamerasDetected = { found -> hasCameraHardware = found }
+            )
         }
 
         // Extracted Document Details Review Grid
@@ -503,6 +618,16 @@ fun CheckInEnterDetailsScreen(
             }
         }
 
+        val photoReady = !hasCameraHardware || !uiState.guestPhotoPath.isNullOrBlank()
+        if (!photoReady) {
+            Text(
+                "Please capture guest photo in the camera window above to unlock confirmation.",
+                color = EzinnColors.AmberGold,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = { orchestrator.proceedToScanId() },
@@ -514,7 +639,7 @@ fun CheckInEnterDetailsScreen(
             }
             Button(
                 onClick = { orchestrator.updateGuestDetailsAndLoadRooms(name, phone, email, docNumber, nationality, dob, expiry) },
-                enabled = name.isNotBlank() && docNumber.isNotBlank() && confirmedAccurate,
+                enabled = name.isNotBlank() && docNumber.isNotBlank() && confirmedAccurate && photoReady,
                 modifier = Modifier.weight(1.4f).height(64.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = EzinnColors.CyanGlow, contentColor = Color(0xFF041A16))
@@ -536,8 +661,8 @@ fun CheckInSelectRoomScreen(
     val chosenRoom = uiState.availableRooms.firstOrNull { it.roomNumber == uiState.selectedRoomNumber }
     val selectedRate = chosenRoom?.rateFor(cur)?.takeIf { it > 0L } ?: (type?.rateFor(cur) ?: 0L)
     val selectedRoomStayTotal = selectedRate * nights
-    val deposit = if (uiState.enableSecurityDeposit) (type?.depositFor(cur) ?: 0L) else 0L
-    val grandTotal = selectedRoomStayTotal + deposit
+    val deposit = if (uiState.enableSecurityDeposit) KioskOrchestrator.computeSecurityDepositCents(selectedRoomStayTotal, cur) else 0L
+    val grandTotal = selectedRoomStayTotal
 
     Column(
         modifier = Modifier
@@ -636,7 +761,7 @@ fun CheckInSelectRoomScreen(
                         )
                         Text(
                             "$nights ${if (nights == 1) "Night" else "Nights"} × ${cur.formatCents(selectedRate)}" +
-                                if (deposit > 0L) " + ${cur.formatCents(deposit)} Refundable Deposit" else "",
+                                if (deposit > 0L) " (Refundable Cash Deposit: ${cur.formatCents(deposit)})" else "",
                             color = EzinnColors.TextSecondary,
                             fontSize = 14.sp
                         )
@@ -675,12 +800,17 @@ fun CheckInPaymentScreen(
     val type = uiState.selectedRoomType
     val chosenRoom = uiState.availableRooms.firstOrNull { it.roomNumber == uiState.selectedRoomNumber }
     val nightlyRate = chosenRoom?.rateFor(cur)?.takeIf { it > 0L } ?: (type?.rateFor(cur) ?: 0L)
-    val roomCharge = nightlyRate * uiState.checkInNights
-    val deposit = if (uiState.enableSecurityDeposit) (type?.depositFor(cur) ?: 0L) else 0L
+    val roomStayTotal = nightlyRate * uiState.checkInNights
+    val deposit = if (uiState.enableSecurityDeposit) KioskOrchestrator.computeSecurityDepositCents(roomStayTotal, cur) else 0L
+    val netRoomCharge = (roomStayTotal - deposit).coerceAtLeast(0L)
 
     val breakdown = buildList {
-        add("Room ${uiState.selectedRoomNumber.orEmpty()} (${type?.name.orEmpty()} • ${cur.formatCents(nightlyRate)} × ${uiState.checkInNights}n)" to cur.formatCents(roomCharge))
-        if (deposit > 0L) add("One-Time Refundable Security Deposit" to cur.formatCents(deposit))
+        if (deposit > 0L) {
+            add("Room ${uiState.selectedRoomNumber.orEmpty()} (${type?.name.orEmpty()} • Room Charge)" to cur.formatCents(netRoomCharge))
+            add("Refundable Cash Deposit (Returned at Check-Out)" to cur.formatCents(deposit))
+        } else {
+            add("Room ${uiState.selectedRoomNumber.orEmpty()} (${type?.name.orEmpty()} • ${cur.formatCents(nightlyRate)} × ${uiState.checkInNights}n)" to cur.formatCents(roomStayTotal))
+        }
     }
 
     Column(
@@ -689,12 +819,18 @@ fun CheckInPaymentScreen(
             .verticalScroll(rememberScrollState())
             .padding(28.dp)
     ) {
-        CashPaymentPanel(
+        KioskPaymentPanel(
+            paymentMethod = uiState.paymentMethod,
+            onSelectPaymentMethod = { orchestrator.switchPaymentMethod(it) },
+            stripeState = uiState.stripeState,
             cashState = uiState.cashState,
             allowCurrencySwitch = true,
             onSwitchCurrency = { orchestrator.switchCheckInPaymentCurrency(it) },
             breakdownLines = breakdown,
-            onConfirmSettlement = { orchestrator.confirmCashSettlementAndDispenseChange() },
+            onRefreshStripeQr = { orchestrator.refreshStripeQrSession() },
+            onCheckStripePaid = { orchestrator.checkStripePaymentNow() },
+            onSimulateStripePaid = { orchestrator.simulateStripePaymentSuccess() },
+            onConfirmCashSettlement = { orchestrator.confirmCashSettlementAndDispenseChange() },
             onCancelAndRefund = { orchestrator.cancelCurrentFlow("Guest cancelled at payment confirmation") },
             simInsertNote = { c, amt -> orchestrator.hardware.simInsertBanknote(c.code, amt) },
             simInsertForbiddenCurrency = { orchestrator.hardware.simInsertBanknote("GBP", 2000L) }
@@ -714,7 +850,7 @@ fun CheckInIssuingKeyScreen(uiState: KioskUiState) {
             Column(modifier = Modifier.padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = EzinnColors.CyanGlow, modifier = Modifier.size(64.dp), strokeWidth = 5.dp)
                 Spacer(Modifier.height(24.dp))
-                Text("Encoding & Dispensing Room Key", style = MaterialTheme.typography.headlineMedium, color = EzinnColors.TextPrimary)
+                Text("Payment Confirmed — Issuing Receipt & Room Key", style = MaterialTheme.typography.headlineMedium, color = EzinnColors.TextPrimary)
                 Spacer(Modifier.height(8.dp))
                 Text(uiState.keyOperationStatus, color = EzinnColors.TextSecondary, fontSize = 16.sp)
             }
@@ -728,6 +864,7 @@ fun CheckInCompleteScreen(
     orchestrator: KioskOrchestrator
 ) {
     val stay = uiState.activeStay
+    val cur = stay?.currency ?: uiState.selectedCurrency
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -735,25 +872,77 @@ fun CheckInCompleteScreen(
             .padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = EzinnColors.SuccessBg,
-            border = BorderStroke(1.5.dp, EzinnColors.EmeraldOk)
-        ) {
-            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EzinnColors.EmeraldOk, modifier = Modifier.size(56.dp))
-                Spacer(Modifier.height(10.dp))
-                Text("Check-In Complete! Welcome to Room ${stay?.roomNumber.orEmpty()}", style = MaterialTheme.typography.headlineLarge, color = EzinnColors.TextPrimary)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Confirmation: ${stay?.confirmationCode.orEmpty()}  •  Key Card UID: ${uiState.issuedCardUid ?: "Digital Fallback"}",
-                    color = EzinnColors.CyanGlow,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(uiState.keyOperationStatus, color = EzinnColors.TextPrimary)
+        if (uiState.awaitingTapToBindCard) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = EzinnColors.SurfaceElevated,
+                border = BorderStroke(2.dp, EzinnColors.AmberGold)
+            ) {
+                Row(
+                    modifier = Modifier.padding(22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(Icons.Default.CreditCard, contentDescription = null, tint = EzinnColors.AmberGold, modifier = Modifier.size(44.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "STEP REQUIRED: TAP DISPENSED WHITE RFID CARD ON NFC READER",
+                            color = EzinnColors.AmberGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Take the plain white RFID card dispensed below and hold it flat on the NFC reader pad for 1 second to encode Room ${stay?.roomNumber.orEmpty()} & Key ${stay?.roomAccessKey.orEmpty()} onto Sector 1 Block 4.",
+                            color = EzinnColors.TextPrimary,
+                            fontSize = 15.sp
+                        )
+                    }
+                }
+            }
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = EzinnColors.SuccessBg,
+                border = BorderStroke(1.5.dp, EzinnColors.EmeraldOk)
+            ) {
+                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EzinnColors.EmeraldOk, modifier = Modifier.size(56.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("Check-In & RFID Card Encoding Complete! Room ${stay?.roomNumber.orEmpty()}", style = MaterialTheme.typography.headlineLarge, color = EzinnColors.TextPrimary)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Encoded Key (Block 4): ${stay?.roomAccessKey.orEmpty()}  •  Card UID: ${uiState.issuedCardUid ?: stay?.activeCardUid ?: "Bound"}",
+                        color = EzinnColors.CyanGlow,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(uiState.keyOperationStatus, color = EzinnColors.TextPrimary)
+                }
+            }
+        }
+
+        if (stay != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = EzinnColors.SurfaceElevated,
+                border = BorderStroke(1.dp, EzinnColors.BorderBright)
+            ) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("ENCODED ROOM & BOOKING PAYLOAD (SECTOR 1 BLOCKS 4–6)", color = EzinnColors.CyanGlow, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    SummaryRow("Room & Type", "Room ${stay.roomNumber} (${stay.roomTypeName})")
+                    SummaryRow("Encoded Card Key", stay.roomAccessKey.ifBlank { "Generating..." })
+                    SummaryRow("Card Chip UID", uiState.issuedCardUid ?: if (uiState.awaitingTapToBindCard) "Tap white card on NFC pad to bind" else (stay.activeCardUid ?: "Digital"))
+                    SummaryRow("Guest & ID", "${stay.guest.fullName} (${stay.guest.documentType.name} • ${stay.guest.documentNumber})")
+                    SummaryRow("Total Paid", cur.formatCents(stay.totalPaidCents))
+                    if (stay.depositCollected && stay.depositRequiredCents > 0L) {
+                        SummaryRow("Cash Deposit Held", "${cur.formatCents(stay.depositRequiredCents)} (Returned in Cash on Card Return at Check-Out)")
+                    }
+                }
             }
         }
 
@@ -776,9 +965,16 @@ fun CheckInCompleteScreen(
             onClick = { orchestrator.finishFlowToIdle() },
             modifier = Modifier.fillMaxWidth().height(64.dp),
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = EzinnColors.CyanGlow, contentColor = Color(0xFF041A16))
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (uiState.awaitingTapToBindCard) EzinnColors.SurfaceElevated else EzinnColors.CyanGlow,
+                contentColor = if (uiState.awaitingTapToBindCard) EzinnColors.TextPrimary else Color(0xFF041A16)
+            )
         ) {
-            Text("Done — Enjoy Your Stay!", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (uiState.awaitingTapToBindCard) "Skip Card Tap / Done" else "Done — Enjoy Your Stay!",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

@@ -70,7 +70,8 @@ class LocalTempPmsGateway(
                 rateUsdCents = if (r.rateUsdCents > 0L) r.rateUsdCents else (roomType?.rateUsdCents ?: 0L),
                 rateEurCents = if (r.rateEurCents > 0L) r.rateEurCents else (roomType?.rateEurCents ?: 0L),
                 status = RoomStatus.valueOf(r.status),
-                isLockedByAnother = lockedByOther
+                isLockedByAnother = lockedByOther,
+                roomAccessKey = r.roomAccessKey
             )
         }
     }
@@ -106,7 +107,13 @@ class LocalTempPmsGateway(
         val checkOutMs = now + TimeUnit.DAYS.toMillis(nights.toLong())
         val bookingId = "BK-${UUID.randomUUID().toString().take(8).uppercase()}"
         val guestId = "GST-${UUID.randomUUID().toString().take(8).uppercase()}"
-        val confirmationCode = "EZ${roomNumber}${(10..99).random()}"
+        var confirmationCode = RoomCardPayloadCodec.generateCardKey(roomNumber)
+        repeat(25) {
+            if (pms.findBookingByCodeOrRoom(confirmationCode) == null && pms.getRoom(confirmationCode) == null) {
+                return@repeat
+            }
+            confirmationCode = RoomCardPayloadCodec.generateCardKey(roomNumber)
+        }
 
         db.withTransaction {
             val roomType = pms.getRoomType(roomTypeId)
@@ -120,8 +127,16 @@ class LocalTempPmsGateway(
             val roomRate = if (currency == KioskCurrency.USD) room.rateUsdCents else room.rateEurCents
             val fallbackRate = if (currency == KioskCurrency.USD) roomType.rateUsdCents else roomType.rateEurCents
             val nightlyRate = if (roomRate > 0L) roomRate else fallbackRate
-            val roomTotal = nightlyRate * nights
-            val effectiveDeposit = if (collectDeposit) depositCents else 0L
+            val grossRoomTotal = nightlyRate * nights
+            val effectiveDeposit = if (collectDeposit) {
+                if (depositCents > 0L) depositCents else if (currency == KioskCurrency.USD) 10_000L else (grossRoomTotal * 10L) / 100L
+            } else 0L
+            // Allocate the configured refundable cash deposit within the check-in total
+            val netRoomCharge = if (collectDeposit && effectiveDeposit in 1L..grossRoomTotal) {
+                grossRoomTotal - effectiveDeposit
+            } else {
+                grossRoomTotal
+            }
 
             pms.upsertGuest(
                 GuestEntity(
@@ -165,9 +180,13 @@ class LocalTempPmsGateway(
                     itemId = "FI-${UUID.randomUUID().toString().take(8)}",
                     bookingId = bookingId,
                     category = "ROOM_CHARGE",
-                    description = "${roomType.name} ($nights ${if (nights == 1) "Night" else "Nights"})",
+                    description = if (collectDeposit && effectiveDeposit > 0L && netRoomCharge < grossRoomTotal) {
+                        "${roomType.name} ($nights ${if (nights == 1) "Night" else "Nights"} • Room Charge)"
+                    } else {
+                        "${roomType.name} ($nights ${if (nights == 1) "Night" else "Nights"})"
+                    },
                     currency = currency.code,
-                    amountCents = roomTotal,
+                    amountCents = netRoomCharge,
                     txId = txId,
                     createdAtEpochMs = now
                 )
@@ -179,7 +198,7 @@ class LocalTempPmsGateway(
                         itemId = "FI-${UUID.randomUUID().toString().take(8)}",
                         bookingId = bookingId,
                         category = "SECURITY_DEPOSIT",
-                        description = "One-time Refundable Security Deposit",
+                        description = "Refundable Cash Security Deposit",
                         currency = currency.code,
                         amountCents = effectiveDeposit,
                         txId = txId,
@@ -216,12 +235,21 @@ class LocalTempPmsGateway(
     override suspend fun findStayByBookingOrRoom(query: String): StaySummary? {
         val cleaned = query.trim()
         if (cleaned.isEmpty()) return null
+        val keyMatch = pms.getLatestKeyByAccessKey(cleaned)
+        if (keyMatch != null && keyMatch.status == "ACTIVE") {
+            return buildStaySummary(keyMatch.bookingId)
+        }
         val booking = pms.findBookingByCodeOrRoom(cleaned) ?: return null
         return buildStaySummary(booking.bookingId)
     }
 
     override suspend fun findStayByCardUid(cardUid: String): StaySummary? {
-        val key = pms.getLatestKeyByUid(cardUid.trim()) ?: return null
+        val clean = cardUid.trim().uppercase()
+        val reversed = if (clean.length >= 8 && clean.length % 2 == 0) clean.chunked(2).reversed().joinToString("") else clean
+        val key = pms.getLatestKeyByUid(clean)
+            ?: pms.getLatestKeyByUid(reversed)
+            ?: pms.getLatestKeyByAccessKey(clean)
+            ?: return null
         if (key.status != "ACTIVE") return null
         return buildStaySummary(key.bookingId)
     }
@@ -354,7 +382,7 @@ class LocalTempPmsGateway(
             )
 
             pms.revokeKeysForBooking(bookingId, "REVOKED", now)
-            pms.updateRoomStatus(booking.roomNumber, RoomStatus.DIRTY.name)
+            pms.updateRoomStatus(booking.roomNumber, RoomStatus.AVAILABLE.name)
         }
 
         return buildStaySummary(bookingId)
@@ -373,6 +401,7 @@ class LocalTempPmsGateway(
         val booking = pms.getBookingById(bookingId) ?: return null
         val guest = pms.getGuest(booking.guestId)?.toDomain() ?: return null
         val roomType = pms.getRoomType(booking.roomTypeId)
+        val room = pms.getRoom(booking.roomNumber)
         val folio = pms.getFolioItems(bookingId)
         val activeKey = pms.getActiveKeyForBooking(bookingId)
         val currency = KioskCurrency.valueOf(booking.currency)
@@ -410,7 +439,8 @@ class LocalTempPmsGateway(
                     amountCents = it.amountCents,
                     createdAtMs = it.createdAtEpochMs
                 )
-            }
+            },
+            roomAccessKey = activeKey?.roomAccessKey?.takeIf { it.isNotBlank() } ?: booking.confirmationCode
         )
     }
 

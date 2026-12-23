@@ -2,7 +2,6 @@ package com.ezinn.kiosk.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,16 +14,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Hotel
-import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ezinn.kiosk.orchestrator.KioskUiState
+import com.ezinn.kiosk.R
+import com.ezinn.kiosk.ui.components.HotelLottie
 import com.ezinn.kiosk.ui.theme.EzinnColors
 
 @Composable
@@ -48,152 +53,99 @@ fun WelcomeScreen(
     onCheckInWalkIn: () -> Unit,
     onRetrieveBooking: () -> Unit,
     onExtendStay: () -> Unit,
-    onCheckOut: () -> Unit
+    onCheckOut: () -> Unit,
+    onOpenRoomKeyDemo: () -> Unit = {}
 ) {
     val preflight = uiState.preflight
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(EzinnColors.BgObsidian)
             .verticalScroll(rememberScrollState())
-            .padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+            .padding(horizontal = 24.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Header Welcome Banner
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text(
-                    "Welcome to EZinn",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = EzinnColors.TextPrimary
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Choose how we can assist you today",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = EzinnColors.TextSecondary
-                )
+                Text("Welcome to EZinn", style = MaterialTheme.typography.headlineLarge, color = EzinnColors.TextPrimary)
+                Text("Your stay, at your pace.", color = EzinnColors.TextSecondary, fontSize = 15.sp)
             }
-
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = EzinnColors.SurfaceElevated,
-                border = BorderStroke(1.dp, EzinnColors.BorderBright)
+                shape = RoundedCornerShape(50),
+                color = Color.White,
+                border = BorderStroke(1.dp, EzinnColors.BorderSubtle)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = EzinnColors.CyanGlow, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = EzinnColors.CyanGlow, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("English (EN) • USD / EUR", color = EzinnColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("USD  ·  EUR", color = EzinnColors.TextSecondary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
         }
 
-        // Pre-flight Hardware Blocker Alert (only when critical devices are faulted)
         if (preflight.blockers.isNotEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = EzinnColors.ErrorBg,
-                border = BorderStroke(1.5.dp, EzinnColors.CoralError)
+                border = BorderStroke(1.dp, EzinnColors.CoralError.copy(alpha = 0.4f))
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        "HARDWARE PRE-FLIGHT NOTICE",
-                        color = EzinnColors.CoralError,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("A QUICK NOTE", color = EzinnColors.CoralError, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        preflight.blockers.joinToString(" • "),
-                        color = EzinnColors.TextPrimary,
-                        fontSize = 15.sp
-                    )
+                    Text(preflight.blockers.joinToString("  ·  "), color = EzinnColors.TextPrimary, fontSize = 14.sp)
                 }
             }
         }
 
-        // Primary 2x2 Action Tiles (4 Main Options matching Flowchart + User Spec)
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
-            WelcomeActionCard(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.Hotel,
-                title = "Check-In",
-                subtitle = "Walk-in guest registration, ID scan, cash payment & instant key card",
-                badge = if (preflight.checkInAllowed) "AVAILABLE NOW" else "OFFLINE",
-                accentColor = EzinnColors.CyanGlow,
+        Text("How can we help?", color = EzinnColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+
+        Column(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 920.dp).align(Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CheckInFeatureCard(
+                modifier = Modifier.fillMaxWidth().height(250.dp),
                 enabled = preflight.checkInAllowed,
                 onClick = onCheckInWalkIn
             )
-
-            WelcomeActionCard(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.QrCodeScanner,
-                title = "Retrieve Booking",
-                subtitle = "Online reservation check-in via booking code or QR (Reserved Slot)",
-                badge = "RESERVATION SLOT",
-                accentColor = EzinnColors.SkyAccent,
-                enabled = true,
-                onClick = onRetrieveBooking
-            )
+            WelcomeActionRow(Icons.Default.QrCodeScanner, "Retrieve a booking", "Use your booking code or QR", EzinnColors.SkyAccent, onRetrieveBooking, 96.dp)
+            WelcomeActionRow(Icons.Default.AddCircleOutline, "Extend your stay", "Add nights to your room", EzinnColors.AmberGold, onExtendStay, 96.dp)
+            WelcomeActionRow(Icons.AutoMirrored.Filled.Logout, "Check out", "Return your room key", EzinnColors.EmeraldOk, onCheckOut, 96.dp)
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
-            WelcomeActionCard(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.AddCircleOutline,
-                title = "Extend Stay",
-                subtitle = "Tap your room key card on the NFC pad to add extra nights instantly",
-                badge = if (preflight.extendStayAllowed) "NFC TAP READY" else "CASH OFFLINE",
-                accentColor = EzinnColors.AmberGold,
-                enabled = preflight.extendStayAllowed,
-                onClick = onExtendStay
-            )
-
-            WelcomeActionCard(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.Logout,
-                title = "Check-Out",
-                subtitle = "Tap or insert room key, settle balance / collect deposit & print receipt",
-                badge = "FAST EXPRESS",
-                accentColor = EzinnColors.EmeraldOk,
-                enabled = preflight.checkOutAllowed,
-                onClick = onCheckOut
-            )
-        }
-
-        // Bottom Hardware Readiness Footer
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            color = EzinnColors.SurfaceDark,
+            color = Color.White,
             border = BorderStroke(1.dp, EzinnColors.BorderSubtle)
         ) {
             Row(
-                modifier = Modifier.padding(18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = EzinnColors.TextMuted, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = EzinnColors.CyanGlow, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        "Demo Stays Ready: Tap NFC Card or Enter EZ103 (EUR + Deposit) / EZ203 (USD Due)",
-                        color = EzinnColors.TextSecondary,
-                        fontSize = 13.sp
-                    )
+                    Column {
+                        Text("Ready when you are", color = EzinnColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Touch a service above to begin", color = EzinnColors.TextSecondary, fontSize = 12.sp)
+                    }
                 }
                 Text(
-                    if (uiState.enableSecurityDeposit) "Deposit Policy: ON" else "Deposit Policy: OFF",
-                    color = if (uiState.enableSecurityDeposit) EzinnColors.AmberGold else EzinnColors.TextMuted,
-                    fontSize = 12.sp,
+                    if (uiState.enableSecurityDeposit) "DEPOSIT ACTIVE" else "NO DEPOSIT",
+                    color = if (uiState.enableSecurityDeposit) EzinnColors.EmeraldOk else EzinnColors.TextMuted,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -202,63 +154,78 @@ fun WelcomeScreen(
 }
 
 @Composable
-private fun WelcomeActionCard(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    badge: String,
-    accentColor: Color,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
+private fun CheckInFeatureCard(modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
     Surface(
         modifier = modifier
-            .height(230.dp)
-            .alpha(if (enabled) 1f else 0.48f)
             .clip(RoundedCornerShape(24.dp))
             .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(24.dp),
-        color = EzinnColors.SurfaceElevated,
-        border = BorderStroke(1.5.dp, if (enabled) accentColor.copy(alpha = 0.45f) else EzinnColors.BorderSubtle)
+        color = EzinnColors.CyanDeep
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(22.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Box(
-                    modifier = Modifier
-                        .size(58.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(accentColor.copy(alpha = 0.14f))
-                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
+                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(30.dp))
+                    HotelLottie(animationRes = R.raw.hotel_service, modifier = Modifier.size(46.dp))
                 }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(accentColor.copy(alpha = 0.14f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(badge, color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.14f)) {
+                    Text("WALK-IN", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
                 }
             }
-
             Column {
-                Text(title, style = MaterialTheme.typography.headlineLarge, color = EzinnColors.TextPrimary)
-                Spacer(Modifier.height(6.dp))
-                Text(subtitle, color = EzinnColors.TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("Check in", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text("Find a room, complete your details, and get your key card.", color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp, lineHeight = 20.sp)
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Start check-in", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    onClick: () -> Unit,
+    rowHeight: androidx.compose.ui.unit.Dp = 82.dp
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(rowHeight)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, EzinnColors.BorderSubtle)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = EzinnColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(subtitle, color = EzinnColors.TextSecondary, fontSize = 12.sp)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = EzinnColors.TextMuted, modifier = Modifier.size(18.dp))
         }
     }
 }

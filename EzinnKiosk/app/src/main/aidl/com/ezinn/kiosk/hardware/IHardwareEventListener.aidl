@@ -6,4 +6,6 @@ interface IHardwareEventListener {
     void onCashEvent(String eventType, String currencyCode, long valueCents, String message);
     void onCardTapped(String uidHex, String sectorHex);
     void onIdScanned(String rawMrz);
+    void onIdDocumentCaptured(String rawPayload, String imagePath);
+    void onSimulationModeChanged(boolean enabled);
 }

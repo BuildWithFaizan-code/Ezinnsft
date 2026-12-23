@@ -94,7 +94,8 @@ data class RoomInfo(
     val rateUsdCents: Long = 0L,
     val rateEurCents: Long = 0L,
     val status: RoomStatus,
-    val isLockedByAnother: Boolean = false
+    val isLockedByAnother: Boolean = false,
+    val roomAccessKey: String = ""
 ) {
     fun rateFor(currency: KioskCurrency): Long =
         if (currency == KioskCurrency.USD) rateUsdCents else rateEurCents
@@ -115,7 +116,10 @@ data class ScannedIdData(
     val mrzCheckPassed: Boolean,
     val isExpired: Boolean,
     val rawMrzOrPayload: String,
-    val validationNote: String
+    val validationNote: String,
+    val scannedImagePath: String? = null,
+    val documentTitle: String = "",
+    val extractedFields: Map<String, String> = emptyMap()
 )
 
 data class GuestProfile(
@@ -162,7 +166,8 @@ data class StaySummary(
     val balanceDueCents: Long,
     val activeCardUid: String?,
     val keySeq: Int,
-    val folioLines: List<FolioLine>
+    val folioLines: List<FolioLine>,
+    val roomAccessKey: String = ""
 ) {
     /**
      * At check-out, if deposit was collected and not yet refunded, net settlement deducts the refundable deposit.
@@ -183,7 +188,8 @@ data class CardVerificationResult(
     val keySeq: Int,
     val validUntilEpochMs: Long,
     val status: String,
-    val reason: String
+    val reason: String,
+    val roomAccessKey: String = ""
 )
 
 data class ExtendStayResult(

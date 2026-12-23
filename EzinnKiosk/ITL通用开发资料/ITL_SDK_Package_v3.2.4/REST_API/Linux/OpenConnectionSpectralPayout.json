@@ -1,0 +1,27 @@
+{
+  "ComPort": "/dev/ttyACM0",
+  "SspAddress": 0,
+  "LogFilePath": "/home/user/ITLCashDevice/logs/CashDevice.log",
+  "EncKey": 81985526925837671,
+  "SetInhibits": [
+    { "Denomination": "500 EUR", "Inhibit": false },
+    { "Denomination": "1000 EUR", "Inhibit": false },
+    { "Denomination": "2000 EUR", "Inhibit": false },
+    { "Denomination": "5000 EUR", "Inhibit": false },
+    { "Denomination": "10000 EUR", "Inhibit": false },
+    { "Denomination": "20000 EUR", "Inhibit": false },
+    { "Denomination": "50000 EUR", "Inhibit": false }
+  ],
+  "SetRoutes": [
+    { "Denomination": "500 EUR", "Route": 7 },
+    { "Denomination": "1000 EUR", "Route": 7 },
+    { "Denomination": "2000 EUR", "Route": 7 },
+    { "Denomination": "5000 EUR", "Route": 7 },
+    { "Denomination": "10000 EUR", "Route": 7 },
+    { "Denomination": "20000 EUR", "Route": 7 },
+    { "Denomination": "5000 EUR", "Route": 7 }
+  ],
+  "EnableAcceptor": true,
+  "EnableAutoAcceptEscrow": true,
+  "EnablePayout": true
+}
